@@ -1,0 +1,58 @@
+<!-- Generated from wiki/developer/Developer-docs.md. Edit that file in the repository, not this page. -->
+
+These pages explain how AppyTappy works and why it is built this way. The
+[user guide](Home) explains how to use it and holds no
+implementation detail. [`AGENTS.md`](https://github.com/TheLunchTrae/appy-tappy/blob/main/AGENTS.md) holds the workflow and
+the rules, and [`CONTEXT.md`](https://github.com/TheLunchTrae/appy-tappy/blob/main/CONTEXT.md) the domain terms.
+
+## Get set up
+
+Install [mise](https://mise.jdx.dev/), then run:
+
+```sh
+mise install
+mise run standards:check
+```
+
+[Platform](https://github.com/TheLunchTrae/appy-tappy/blob/main/AGENTS.md#platform) says which tasks run on Windows and which
+need Linux, and how to set up mise in Git Bash.
+
+## Test builds
+
+To get an installer of a branch without a release, use one of these:
+
+- On GitHub, open the **Release** workflow under **Actions**, select
+  **Run workflow**, and pick the branch. The installer is in the run's
+  artifacts for 14 days.
+- On Windows, run `mise run installer:build`. The installer lands in
+  `target/dist/bundle/nsis/`.
+
+[Builds](Installer#builds) explains test versions and releases.
+
+## Pages
+
+- [Architecture](Architecture): the two programs, the crates, the runtime's
+  threads and lifecycle, the tray, files, anti-cheat enforcement, why the
+  setup app uses Tauri, and unsafe code.
+- [Setup app](Setup-app): window matching, saved file formats, and running
+  the setup app from source.
+- [Screen regions](Screen-regions): the checks, read intervals, capture, and
+  why AppyTappy does not use OCR.
+- [Rules](Rules): conditions, triggers, re-arming, restoring, and how the
+  engine evaluates them.
+- [Actions](Actions): media, volume, and key press actions, and how
+  restoring works.
+- [Installer](Installer): what the installer does, builds, and the release
+  workflow.
+- [MCP investigation server](MCP-investigation-server): the local server an
+  AI agent uses to find how an application exposes a value.
+- [State machines](State-machines): the implicit state machines in the
+  runtime, the setup app, and the MCP server, and where each can fail.
+- [Rust standards](Rust-standards): how the Rust checks work, mutation
+  testing, and their limits.
+- [Wiki](Wiki): how `wiki/` publishes to the GitHub wiki, and what that
+  means for writing pages.
+
+---
+
+_This page is generated from [wiki/developer/Developer-docs.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Developer-docs.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

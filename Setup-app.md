@@ -1,0 +1,305 @@
+<!-- Generated from wiki/developer/Setup-app.md. Edit that file in the repository, not this page. -->
+
+The setup app is where the user tells AppyTappy what to read from an
+application's window and what to do about it. It is a Tauri v2 program:
+the UI is React and TypeScript in `apps/setup/src`, and the Rust side in
+`apps/setup/src-tauri` holds the capture and the checks.
+[Architecture](Architecture#the-setup-app) explains why it is built this
+way. Issues [#16](https://github.com/TheLunchTrae/appy-tappy/issues/16) and
+[#17](https://github.com/TheLunchTrae/appy-tappy/issues/17) track it.
+
+The user guide owns the pages and flows as the user sees them:
+[Applications](Applications), [Values](Values),
+[Automations](Automations), and [Overlay](Overlay).
+This page covers what the user guide leaves out.
+
+## Behavior the guide leaves out
+
+- **Picker.** A value's picker only chooses a saved application; the
+  Applications page adds, edits, and removes them. Picking a window a saved
+  application finds chooses that application. Capture stays off until the
+  open windows are matched, and then only allows a window that fits the
+  application's match as well as any other, since the runtime reads one of
+  those.
+- **Application editor.** A new application's match starts from the picked
+  window's title, class, and executable and requires only the executable, with
+  no fallback. An application that an automation uses cannot be removed.
+- **Screenshots.** The owner thread keeps the session's screenshots until
+  another window is picked or the user leaves the new value. The draft keeps
+  the screenshot its region was drawn on, and a value saves that screenshot's
+  window size. The owner refuses a check or a save that cuts the region from
+  a labeled screenshot, a recording, or a compared screenshot of another
+  window size, and names which (`check_spec::drawn_size`). The screenshot
+  shortcut is a global shortcut from `tauri-plugin-global-shortcut`; a letter,
+  digit, or Space needs a modifier so the shortcut does not take that key from
+  every other program.
+- **Capture failures.** A frame error shows in the preview until the next good
+  frame of the same capture; only a closed window ends the capture. While a
+  failure stands, a screenshot is refused, and a recording stops with the
+  failure as its problem. Once the window has closed, no recording starts or goes
+  on until another window is picked.
+- **Leaving a flow.** Each flow reports what leaving it would lose
+  (`lib/unsaved.ts`): nothing while what it shows has the same content as
+  what it started with, unsaved work otherwise, or a save under way. A
+  capture counts its screenshots and recording too, since only the session
+  has them. The page tabs, the page already shown included, ask before they
+  drop unsaved work, and **Change window** asks the same. While a save runs,
+  the tabs, **Change window**, the questions' answers, and **Discard** or
+  **Cancel** wait. A save closes its flow only while that flow is still open,
+  so one that finishes after the user moved on leaves the next flow alone. Leaving a capture stops its recording.
+- **Selection.** Each state of a state check has its own selection, which travels as the steps the user
+  took: snap boxes and clicks, each replacing, adding to, or taking from the
+  selection, with one color match for all of them (`selection.rs`). The owner
+  replays a state's steps on the screenshot the state is taken from, both to
+  answer the UI's `select` command and to build and save the check, so moving
+  the slider remakes every selection from the same steps. A new step fits the
+  region around what every state selects, and so does the slider while the
+  region is as it was last fitted; a region changed by hand stays. A step on a
+  screenshot with no state adds a state for it, and taking away from nothing
+  is ignored. The UI gets the
+  selection's box and its runs of selected pixels, and shades the rest of the
+  region itself.
+- **Live reading.** The value editor and the automation editor read the
+  window the runtime would, and capture only the value's region. The
+  automation editor reads about twice a second and shows numbers as read, to
+  four decimals unless more are needed to compare them with the target.
+- **References.** A number value names a reference of its own application
+  by ID, and saving refuses one of another application. The reference editor
+  sends the characters it teaches as a `characters` check, which names the
+  saved reference it adds to, if any; the owner learns that reference's saved
+  pictures first, so trying an edit reads as the saved reference will. A
+  reference belongs to a saved application. It keeps its ID when renamed, and
+  a new one named like a renamed one's old name gets that ID with a number.
+  One that a value reads with cannot be deleted.
+- **Key recording.** **Record** takes the next keys pressed, Tab included,
+  and records a letter as the keyboard layout types it.
+- **Saving an automation** checks that its value is still saved and that the
+  target is the kind the condition compares. A key press action also needs the
+  application's anti-cheat class to be `none`
+  ([Key presses](Actions#key-presses)).
+- **Reload.** Saving or removing an application, saving or deleting a value,
+  a reference or an automation, switching an automation on or off, and
+  changing an anti-cheat class set the reload event, so the runtime reads the
+  files again at once. Overlay changes do not, since
+  the runtime does not read them. [The runtime](Architecture#the-runtime)
+  describes how it reads them.
+
+## Recording
+
+[Recording readings](References#record-readings) samples the frames
+the reference editor's preview capture already takes, about 30 a second, in
+the owner thread (`recording.rs`). Each frame is cut to the region and reduced
+to the shapes a reference reads: `DigitReader::shapes` finds the ink, splits it
+into characters, and scales each to the grid the check compares. A crop whose
+shapes equal a kept reading's is another sighting of that reading, because it
+would teach the check nothing new. A blended edge seldom changes a grid
+cell, and when it does the reading is kept twice, which costs a tile in review
+and teaches no wrong shape. One stroke of a different character changes a
+shape however long the number. The
+shapes ignore size, so a counter drawn larger is the same reading. Every kept
+reading is compared, not only the latest, so a value that comes back is not
+kept twice. A crop with no ink is skipped, and so
+is a frame of another size than the screenshot the region was drawn on. One
+recording keeps at most 200 readings.
+
+Kept readings are named by index in the spec the UI sends, so their pixels
+never cross into the UI except as thumbnails. A reference learns its saved
+pictures first, then the labeled screenshots, then the kept readings, and
+saves the new ones as samples after its old ones. Review sends the characters
+it would save and asks which kept readings it could not learn. The owner
+learns them as saving would, in that order, with the reference's own
+characters' color and tolerance, and leaves out each reading that fails, so a
+conflict such as one shape typed as `l` in one reading and `1` in another is
+flagged on the reading that causes it. **Record more** goes on with the stopped
+recording only when the region, color, tolerance, and window size are the
+ones it was recorded with, and otherwise says so rather than start over. The
+UI then offers **Use its settings**, which puts the recording's region, color,
+and tolerance back on the draft. The region stays on the screenshot it was
+drawn on when that one has the recording's window size, and otherwise moves to
+the newest screenshot of that size. Kept readings are lost only on a discard,
+when another window is picked, or when the flow is left, such as on **Change
+window**; a closed window keeps them for review. **Back** and Escape leave
+review without keeping, and review's edits stay for the next one.
+
+### The text reader
+
+The text reader guesses each new reading's text so review only needs corrections
+(`recording/ocr.rs`). It is [`ocrs`](https://github.com/robertknight/ocrs), a
+pure-Rust neural text reader, so it reads the same on every system without the
+operating system's OCR. Only its recognition model loads: the region holds one
+line, so there is no text to find first. It runs on a thread of its own, because
+a read takes tens of milliseconds and the owner answers the UI in microseconds,
+and only for new readings, a few times a recording. It gets each reading's ink
+as black text on white with a margin, whatever the application's colors
+(`recording/ink.rs`). Text for a recording the user discarded or replaced is
+dropped by the recording's number. Only the setup app uses it; the runtime reads
+numbers with the shapes the user's labels and kept readings taught it ([Screen
+regions](Screen-regions#checks)).
+
+Its model, `text-recognition.onnx`, is in a `models` folder beside the setup
+app's program, where [the installer](Installer) puts it. It loads on the
+first reading, so a session that never records never loads it. When it cannot
+load, recording still works and each reading says why, for the user to type
+its text. For a development build, `mise run ocr:model` downloads it, checks
+it against the hash pinned in `.config/mise/conf.d/installer.toml`, and copies
+it beside the debug build.
+
+## Window matching
+
+[How AppyTappy finds the
+window](Applications#how-appytappy-finds-the-window) gives the
+patterns, the must-match fields, and the fallback. The file stores them as
+`mustMatch`, with a flag for the title and the class, and `fallback`: `none` or
+`executable`. The executable always has to match, because the runtime attaches
+to an application by its process's executable. A window qualifies when its
+executable and every required field match. Fallback windows count only when no
+window qualifies. Windows rank by fewer missed fields, then by the title
+matching. On a tie the runtime takes the window Windows lists first, usually the
+front-most, so the setup app marks every window that ties for the best fit as a
+best match. The setup app uses the match to show which applications are running,
+and the runtime finds each application's window with the same rules. A value's
+region means something only while the window has the size it had when the region
+was drawn. Values can be drawn at more than one size, and the runtime reads the
+ones drawn at the window's current size. When the window closes or changes size,
+the runtime forgets the values it read. Each automation stays as it was until
+the values read next show whether its condition still holds, so it neither runs
+again nor undoes what it changed while the window is out of sight. When the
+window has a size no value was drawn at, the runtime reads nothing and logs that
+the window should be resized or the value drawn again.
+
+## Saved files
+
+Each application is a folder in `%APPDATA%\AppyTappy\apps\`, named by an ID
+made from its executable, such as `example`. The folder holds `app.json`
+and the pictures it needs: each reference's labeled screenshots, cropped to
+the region, then its kept recorded readings, named `ref-{reference}-{n}.png`;
+and each state check's pictures, named after its value and the state's
+place, such as `status-1.png`, and transparent where the state's selection
+leaves the background out
+([Saved pictures](Screen-regions#saved-pictures)).
+
+```json
+{
+  "format": 1,
+  "name": "Example App",
+  "window": {
+    "title": "Example App*",
+    "class": "ExampleWindow",
+    "executable": "Example.exe",
+    "mustMatch": { "title": false, "class": false },
+    "fallback": "none"
+  },
+  "antiCheat": "none",
+  "overlay": { "enabled": true, "mode": "pictureInPicture" },
+  "values": [
+    {
+      "id": "progress",
+      "name": "Progress",
+      "screen": {
+        "windowSize": { "width": 1920, "height": 1080 },
+        "region": { "x": 1146, "y": 14, "width": 74, "height": 38 },
+        "check": { "kind": "number", "reference": "percent_font", "whole": true }
+      }
+    }
+  ],
+  "references": [
+    {
+      "id": "percent_font",
+      "name": "Percent font",
+      "ink": { "red": 255, "green": 255, "blue": 255 },
+      "tolerance": 40,
+      "samples": [{ "image": "ref-percent_font-1.png", "text": "87.5%" }]
+    }
+  ]
+}
+```
+
+The automations live in one file, `%APPDATA%\AppyTappy\automations.json`.
+Each names its value by application ID and value ID:
+
+```json
+{
+  "format": 1,
+  "automations": [
+    {
+      "id": "pause_music_near_the_end",
+      "name": "Pause music near the end",
+      "enabled": true,
+      "when": { "app": "example", "value": "progress", "is": "atLeast", "target": 90.0 },
+      "actions": [
+        { "kind": "media", "command": "pause", "app": "Player.exe" },
+        { "kind": "volume", "percent": 20, "app": null },
+        { "kind": "keys", "keys": "Ctrl+Shift+M" }
+      ],
+      "undo": true,
+      "cooldownMs": 0
+    }
+  ]
+}
+```
+
+An application's `overlay` is left out until the user first picks one. Its
+`mode` is `overlay` or `pictureInPicture`, and once the panel has been moved
+its `panel` holds its place and size in screen pixels, as `x`, `y`, `width`,
+and `height`.
+
+A yes-or-no condition has `"is": "equals"` or `"notEquals"` and a `true` or
+`false` target. A state condition has the same comparisons and a state's name,
+or `"none"`, as its target. A state check is saved with its states in order:
+
+```json
+{
+  "kind": "state",
+  "states": [
+    { "name": "Paused", "image": "status-1.png" },
+    { "name": "Live", "image": "status-2.png" }
+  ],
+  "tolerance": 16
+}
+```
+
+An action's `app` is `null` for whatever is playing, or for the whole system's
+volume.
+
+`appytappy-config` owns the formats (`app_file.rs`, `automation_file.rs`) and
+the files (`store.rs`). Each save writes a temporary file and renames it over the old
+one, so a crash never leaves half a file; a later save in that folder removes a
+temporary file that a crash left between the two steps, once it is ten minutes
+old. A file that cannot be read is listed with the reason and left alone; an
+automations file that cannot be read as a whole, such as one with another
+format version, stops automations from being saved until it is fixed, rather
+than being replaced. One automation that breaks a rule on its own, such as
+after a hand edit, is kept in the file and listed with its problem, and nothing
+runs it; the user can turn it off or delete it, and the others keep working. An
+ID that a hand edit made invalid, or gave to more than one automation, is
+listed as a problem on each of them. When the setup app reads the file, it
+gives a new ID, made from the name, to each automation whose ID is invalid or
+held by one before it, the same way each time, so every row can be edited or
+deleted on its own; the next save writes the new IDs. A new application's
+anti-cheat class starts as `unknown`, which blocks key press actions until the
+user sets it
+([#11](https://github.com/TheLunchTrae/appy-tappy/issues/11)).
+
+## Running it
+
+The program embeds the UI built into `apps/setup/dist`, so build the UI first:
+
+```sh
+mise run ui:build
+cargo run -p appytappy-setup
+```
+
+To work on the UI with live reloading, run the Vite dev server and the program
+without its embedded UI:
+
+```sh
+cd apps/setup && bun run dev
+cargo run -p appytappy-setup --no-default-features
+```
+
+`mise run ui:standards:check` runs the UI's gate: formatting, type-aware lint,
+type check, tests, unused-code check, and the build.
+
+---
+
+_This page is generated from [wiki/developer/Setup-app.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Setup-app.md). Edit that file in the repository: the next sync replaces changes made in the wiki._
