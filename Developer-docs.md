@@ -40,8 +40,8 @@ To get an installer of a branch without a release, use one of these:
   why AppyTappy does not use OCR.
 - [Rules](Rules): conditions, triggers, re-arming, restoring, and how the
   engine evaluates them.
-- [Actions](Actions): media, volume, and key press actions, and how
-  restoring works.
+- [Actions](Actions): media, volume, key press, open, and sound actions,
+  and how restoring works.
 - [Installer](Installer): what the installer does, builds, and the release
   workflow.
 - [MCP investigation server](MCP-investigation-server): the local server an
