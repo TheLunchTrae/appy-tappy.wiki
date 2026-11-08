@@ -1,20 +1,19 @@
-<!-- Generated from wiki/_Sidebar.md. Edit that file in the repository, not this page. -->
+<!-- The wiki's sidebar. mise run md:wiki:check fails when a page other than Home has no link here. -->
 
-<!-- The wiki's sidebar. scripts/wiki.py fails the build when a page other than Home has no line here. -->
+**[Home](Home)**
 
-**[User guide](Home)**
+**[User guide](Home#user-guide)**
 
-- [Install, update, and uninstall](Install,-update,-and-uninstall)
-- [The tray icon](The-tray-icon)
+- [Getting started](Getting-started)
 - [Applications](Applications)
 - [Values](Values)
 - [References](References)
 - [Automations](Automations)
-- [Overlay](Overlay)
 - [Settings](Settings)
+- [The tray icon](The-tray-icon)
 - [Troubleshooting](Troubleshooting)
 
-**[Developer docs](Developer-docs)**
+**[Developer docs](Home#developer-docs)**
 
 - [Architecture](Architecture)
 - [Setup app](Setup-app)
@@ -23,7 +22,9 @@
 - [Actions](Actions)
 - [Trace](Trace)
 - [Installer](Installer)
-- [MCP investigation server](MCP-investigation-server)
 - [State machines](State-machines)
+
+**[Contributing](Home#contributing)**
+
+- [Development](Development)
 - [Rust standards](Rust-standards)
-- [Wiki](Wiki)

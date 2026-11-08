@@ -1,4 +1,3 @@
-<!-- Generated from wiki/user/Automations.md. Edit that file in the repository, not this page. -->
 
 An automation watches one [value](Values) and runs its actions, in order,
 when a condition on that value becomes true. For example: when **Progress**
@@ -221,7 +220,3 @@ ends, it runs then.
 ## Delete an automation
 
 Select **Delete**, then **Delete automation** to confirm.
-
----
-
-_This page is generated from [wiki/user/Automations.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/user/Automations.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

@@ -1,8 +1,8 @@
-<!-- Generated from wiki/developer/Rust-standards.md. Edit that file in the repository, not this page. -->
 
 This page explains how the Rust checks work and where they stop.
-[`AGENTS.md`](https://github.com/TheLunchTrae/appy-tappy/blob/main/AGENTS.md) holds the rules; `Cargo.toml`, `clippy.toml`,
-`deny.toml`, and `.config/mise/conf.d/rust.toml` hold the enforcement.
+[`AGENTS.md`](https://github.com/TheLunchTrae/appy-tappy/blob/main/AGENTS.md)
+holds the rules; `Cargo.toml`, `clippy.toml`, `deny.toml`, and
+`.config/mise/conf.d/rust.toml` hold the enforcement.
 
 ## Toolchain
 
@@ -146,7 +146,3 @@ process-group signals, so mutation runs on Linux only.
 mutation classifications and lint expectations. The settings that make that a
 gate live on GitHub: require the `quality` check and Code Owner review,
 dismiss stale approvals on new commits, and disallow bypassing protection.
-
----
-
-_This page is generated from [wiki/developer/Rust-standards.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Rust-standards.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

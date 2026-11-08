@@ -1,4 +1,3 @@
-<!-- Generated from wiki/user/References.md. Edit that file in the repository, not this page. -->
 
 A reference is how AppyTappy knows an application's characters: their color,
 and the shape of each digit and sign. A [Number](Values#checks) value reads
@@ -83,7 +82,3 @@ you to type.
 Select **Delete** next to a reference, then confirm. A reference that a value
 reads with cannot be deleted: AppyTappy names the values to change or delete
 first.
-
----
-
-_This page is generated from [wiki/user/References.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/user/References.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

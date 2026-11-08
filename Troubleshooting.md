@@ -1,4 +1,3 @@
-<!-- Generated from wiki/user/Troubleshooting.md. Edit that file in the repository, not this page. -->
 
 ## AppyTappy's log
 
@@ -10,7 +9,7 @@ names each automation that cannot run, and why.
 ## Windows warns about the installer
 
 AppyTappy is not signed, so Windows warns the first time you run the installer.
-[Install](Install,-update,-and-uninstall#install) says what to select.
+[Install](Getting-started#install) says what to select.
 
 ## I can't find the tray icon
 
@@ -29,12 +28,12 @@ Check these in order:
 3. **Is the application running?** Point at the tray icon: it says
    **AppyTappy: attached** while one of your applications runs. The tray's
    **Active automations** lists the automations that run now.
-4. **Does the value read?** Turn on the [overlay](Overlay) to see what
-   AppyTappy reads. A value reads only while the window is the
-   [size it was made at](Values#window-size). If the window has a size no
-   value was made at, the log says so. A value also reads only while its
-   window shows: while the window is minimized, AppyTappy waits, and reads
-   the values again when it shows.
+4. **Does the value read?** Turn on the [overlay](Applications#overlay) to
+   see what AppyTappy reads. A value reads only while the window is the [size it
+   was made at](Values#window-size). If the window has a size no value was
+   made at, the log says so. A value also reads only while its window shows:
+   while the window is minimized, AppyTappy waits, and reads the values again
+   when it shows.
 5. **Did it already run?** An automation runs once each time its condition
    becomes true. It runs again only after the condition has stopped being
    true, and after its wait.
@@ -66,7 +65,7 @@ says what to do.
 The game probably runs in exclusive fullscreen, which draws over every other
 window. Switch it to borderless or windowed fullscreen, or use
 **Picture in picture** on another monitor. See
-[Fullscreen](Overlay#fullscreen).
+[Fullscreen](Applications#fullscreen).
 
 ## Media or volume actions do nothing
 
@@ -84,7 +83,3 @@ window. Switch it to borderless or windowed fullscreen, or use
   text goes away once actions can run.
 - When putting the volume back fails, for example because your headset was
   unplugged, AppyTappy keeps trying and puts it back once the headset returns.
-
----
-
-_This page is generated from [wiki/user/Troubleshooting.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/user/Troubleshooting.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

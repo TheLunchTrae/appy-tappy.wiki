@@ -1,7 +1,6 @@
-<!-- Generated from wiki/developer/Installer.md. Edit that file in the repository, not this page. -->
 
 AppyTappy ships as one Windows installer that holds both programs.
-[Install](Install,-update,-and-uninstall) in the user guide describes
+[Install](Getting-started#install) in the user guide describes
 it from the user's side. Tauri's bundler builds it as an NSIS installer from the
 setup app, with the runtime added as a sidecar. Issue
 [#19](https://github.com/TheLunchTrae/appy-tappy/issues/19) tracks packaging.
@@ -45,7 +44,7 @@ tasks build the setup app without a built runtime.
 
 The installer and the programs are not code-signed, so Windows SmartScreen
 warns the first time the installer runs;
-[Install](Install,-update,-and-uninstall) tells the user what to
+[Install](Getting-started#install) tells the user what to
 select.
 
 ## Builds
@@ -112,7 +111,7 @@ steps cannot sign anything.
 AppyTappy Setup checks for a newer release each time it opens, with Tauri's
 updater (`apps/setup/src-tauri/src/updates.rs`). It downloads one when the
 user selects **Update**, and installs it only when they agree, with nothing
-left unsaved. [Update](Install,-update,-and-uninstall#update) shows
+left unsaved. [Update](Getting-started#update) shows
 what the user sees, and the
 [update notice](State-machines#update-notice) maps its states. The runtime
 has no updater, so it stays as small and idle as it is. One installer holds
@@ -248,7 +247,3 @@ tool that the workflow downloads, for a step that runs once per release.
 AppyTappy is not in the Microsoft Store: the Store takes either a code-signed
 installer, which AppyTappy skips, or an MSIX package, which Tauri does not
 build and whose sandbox would change how the runtime starts at sign-in.
-
----
-
-_This page is generated from [wiki/developer/Installer.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Installer.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

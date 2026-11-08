@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/Trace.md. Edit that file in the repository, not this page. -->
 
 The runtime trace records what the runtime reads and does, with timings, to a
 CSV file. It is for benchmarking: how long a check takes, how long a changed
@@ -164,7 +163,3 @@ trace adds:
 - **Dropped records:** none.
 
 A buffer of 65,536 records adds about 9.7 MB, so `BUFFER` holds fewer.
-
----
-
-_This page is generated from [wiki/developer/Trace.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Trace.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

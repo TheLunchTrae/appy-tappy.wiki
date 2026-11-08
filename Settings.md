@@ -1,4 +1,3 @@
-<!-- Generated from wiki/user/Settings.md. Edit that file in the repository, not this page. -->
 
 The **Settings** tab in AppyTappy Setup holds what applies to AppyTappy as a
 whole. Each change takes effect as you make it; there is no Save button. The
@@ -66,7 +65,3 @@ starts a new trace in a new file. A trace that cannot write, as when the disk
 is full, stops, and the runtime's log says why; the page still says it
 records, because it cannot tell. The files are CSV, which a spreadsheet opens;
 [Trace](Trace) describes their columns.
-
----
-
-_This page is generated from [wiki/user/Settings.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/user/Settings.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

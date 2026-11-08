@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/Screen-regions.md. Edit that file in the repository, not this page. -->
 
 A screen region source reads a signal from part of an application's window, such
 as a progress bar, a number counter, or whether an icon is showing. The setup
@@ -161,7 +160,3 @@ closes the device too. Each capture's thread joins the Windows
 Runtime's multithreaded apartment while it runs and leaves it once it has
 released everything, so Windows cleans up the thread's calls before the thread
 ends.
-
----
-
-_This page is generated from [wiki/developer/Screen-regions.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Screen-regions.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

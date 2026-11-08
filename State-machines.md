@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/State-machines.md. Edit that file in the repository, not this page. -->
 
 AppyTappy has few `enum State` types, but much of its behavior is still a set of
 state machines. This page names each one, draws it, and says which events move
@@ -794,7 +793,3 @@ A temporary file is named `<file>.<process ID>-<time>.tmp`. After a save,
 run left and that have not changed for ten minutes, such as one a crash left
 between the write and the rename. A failed delete does not fail the save, and
 the next save tries again.
-
----
-
-_This page is generated from [wiki/developer/State-machines.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/State-machines.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

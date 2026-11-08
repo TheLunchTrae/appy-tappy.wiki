@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/Rules.md. Edit that file in the repository, not this page. -->
 
 A rule says when AppyTappy acts on an application and which
 [actions](Actions) it runs. The types live in
@@ -97,7 +96,3 @@ actions:  pause Player.exe
 cooldown: none
 restore:  on release (resume when the number drops or the session stops)
 ```
-
----
-
-_This page is generated from [wiki/developer/Rules.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Rules.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

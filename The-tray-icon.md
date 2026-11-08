@@ -1,4 +1,3 @@
-<!-- Generated from wiki/user/The-tray-icon.md. Edit that file in the repository, not this page. -->
 
 AppyTappy's background part shows an icon in the taskbar's notification area,
 next to the clock. If you don't see it, select the arrow that shows hidden
@@ -43,7 +42,3 @@ File Explorer and run `appytappy-runtime.exe`.
 
 You don't need to restart AppyTappy after a change in AppyTappy Setup. Each
 change takes effect at once.
-
----
-
-_This page is generated from [wiki/user/The-tray-icon.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/user/The-tray-icon.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

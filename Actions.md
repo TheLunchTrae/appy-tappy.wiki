@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/Actions.md. Edit that file in the repository, not this page. -->
 
 An action is what a rule does when it fires. The types live in
 `appytappy-config` (`crates/config/src/action.rs`), and the Windows code that
@@ -320,7 +319,3 @@ with and without a title bar, maximized, and on a second monitor with
 another scale; that a window covering the place stops the click; that a
 game that keeps the cursor inside its window gets no click; and that the
 focus goes back to the watched application.
-
----
-
-_This page is generated from [wiki/developer/Actions.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Actions.md). Edit that file in the repository: the next sync replaces changes made in the wiki._

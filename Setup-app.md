@@ -1,4 +1,3 @@
-<!-- Generated from wiki/developer/Setup-app.md. Edit that file in the repository, not this page. -->
 
 The setup app is where the user tells AppyTappy what to read from an
 application's window and what to do about it. It is a Tauri v2 program:
@@ -9,7 +8,7 @@ way.
 
 The user guide owns the pages and flows as the user sees them:
 [Applications](Applications), [Values](Values),
-[Automations](Automations), and [Overlay](Overlay).
+[Automations](Automations), and [Overlay](Applications#overlay).
 This page covers what the user guide leaves out.
 
 ## Behavior the guide leaves out
@@ -378,7 +377,3 @@ cargo run -p appytappy-setup --no-default-features
 
 `mise run ui:standards:check` runs the UI's gate: formatting, type-aware lint,
 type check, tests, unused-code check, and the build.
-
----
-
-_This page is generated from [wiki/developer/Setup-app.md](https://github.com/TheLunchTrae/appy-tappy/blob/main/wiki/developer/Setup-app.md). Edit that file in the repository: the next sync replaces changes made in the wiki._
