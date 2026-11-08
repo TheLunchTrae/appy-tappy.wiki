@@ -130,9 +130,11 @@ starts one for an application that runs without one. When several processes
 fit one application, the session follows the process that owns the window its
 reader reads, and a process that owned one keeps the session for
 `OWNER_GRACE` after it owns none; [Lifecycle](Architecture#lifecycle) gives
-the rule. A new watchlist ends the session of each application it drops or
-whose executable pattern it changes, and forgets which process owned its
-window.
+the rule. Each start is followed by an `Identified` change with the build of
+the executable that runs, which changes no state: the owner only logs it, as
+[Build detection](Architecture#build-detection) describes. A new watchlist
+ends the session of each application it drops or whose executable pattern it
+changes, and forgets which process owned its window.
 
 ### Per-application run state
 
@@ -672,40 +674,6 @@ A temporary file is named `<file>.<process ID>-<time>.tmp`. After a save,
 run left and that have not changed for ten minutes, such as one a crash left
 between the write and the rename. A failed delete does not fail the save, and
 the next save tries again.
-
-## MCP investigation server
-
-The [MCP investigation server](MCP-investigation-server) answers one request
-at a time. Its `Session` in `apps/mcp/src/tools.rs` keeps the executables the
-user refused, and at most one attached process with its memory scan.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Detached
-    Detached --> Attached: process_attach, the user allows it
-    Attached --> Attached: process_attach for another process
-    Attached --> Attached: process_attach fails
-    Attached --> Scanning: memory_scan_first
-    Scanning --> Scanning: memory_scan_next
-    Scanning --> Scanning: memory_scan_first starts over
-    Scanning --> Scanning: process_attach fails
-    Attached --> Detached: process_detach
-    Scanning --> Detached: process_detach
-    Scanning --> Attached: process_attach for another process
-    Scanning --> Attached: memory_scan_first fails
-```
-
-A program the user refuses is refused again without asking for the rest of the
-session, whatever its process ID.
-
-- **An attach that fails** leaves the session as it was. `open_attachment`
-  opens and checks the new process, and only once that works does
-  `process_attach` replace the attached one. The error says which process is
-  still attached, unless the user refused that process's own program.
-- **A first scan that fails** has already dropped the previous scan, on
-  purpose: an unknown-value scan can copy up to 2 GiB of memory, and keeping
-  the old one too could double that. Its error says the previous scan was
-  dropped.
 
 ---
 
