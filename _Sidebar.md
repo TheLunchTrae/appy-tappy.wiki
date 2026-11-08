@@ -11,6 +11,7 @@
 - [References](References)
 - [Automations](Automations)
 - [Overlay](Overlay)
+- [Settings](Settings)
 - [Troubleshooting](Troubleshooting)
 
 **[Developer docs](Developer-docs)**
@@ -20,6 +21,7 @@
 - [Screen regions](Screen-regions)
 - [Rules](Rules)
 - [Actions](Actions)
+- [Trace](Trace)
 - [Installer](Installer)
 - [MCP investigation server](MCP-investigation-server)
 - [State machines](State-machines)

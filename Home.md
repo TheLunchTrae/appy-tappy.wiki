@@ -43,6 +43,8 @@ That is all. The background part runs the automation from then on.
 - [Automations](Automations): what to do, and when.
 - [Overlay](Overlay): see your values as AppyTappy reads them, over the
   window or in a small panel.
+- [Settings](Settings): starting with Windows, the screenshot
+  shortcut, and how often values are read.
 - [Troubleshooting](Troubleshooting)
 
 In this guide, an **application** is any program with a window that you want

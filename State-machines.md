@@ -176,6 +176,12 @@ stateDiagram-v2
 - **Unseen.** When the reader says the values can no longer be seen, the owner
   calls `forget_values`. The rules keep their state, so a rule that fired stays
   fired until new readings decide its condition.
+- **A new read interval or trace.** `restart_readers` stops each running
+  application's reader that reads at another interval, or records to another
+  trace, and starts it again in the same session, and calls `forget_values` first, as for `Unseen`, because the new
+  reader sends its first readings whether or not they changed. A reading the
+  old reader sent just before it stopped can still arrive after that, a few
+  milliseconds old.
 
 ### Reader thread
 
@@ -278,8 +284,10 @@ stateDiagram-v2
     Slow --> Fast: a value changed
 ```
 
-The reader always uses `ReadInterval::DEFAULT`, so **Fast** is 16 ms and
-**Slow** is 500 ms.
+**Fast** and **Slow** are the fastest and slowest reads from the settings,
+16 ms and 500 ms by default. The reader's job carries them, so a new read
+interval stops the reader and starts it again in the same session, after the
+owner forgets the session's values.
 After a read that waits 64 ms or more, the capture asks Windows for frames no
 more often than the wait, never below the minimum, so a window whose values
 hold still is copied into the frame pool about twice a second rather than every
@@ -457,17 +465,23 @@ while the menu is open, but it still calls the procedure, so neither is lost.
 
 The reload watch waits on the auto-reset named event `Local\AppyTappy.Reload`
 and sends `Reload` each time the setup app sets it. Several saves before the
-reload watch wakes become one reload. The owner then reads the saved files
-(`reread`). When they read, it sends detection the new watchlist and calls
-`replan`. When they cannot be read as a whole, such as while another program
-holds a file, the owner keeps the plan it has and reads them again. Its state
-is `retry`, an optional `Retry` with a time and the tries left, and `had`,
-whether any read has worked yet.
+reload watch wakes become one reload. `read_saved` reads the settings first,
+gives the model their read interval, and starts, keeps, or stops the trace as
+[Runtime trace](#runtime-trace) describes, so the readers that `replan` starts
+read at the new interval and record to the new trace. It then reads the saved applications and automations; when they read,
+the owner sends detection the new watchlist and `replan` switches to their
+plan. Last, `restart_readers` starts over the readers the plan kept running at
+the old interval or with the old trace, so no reader starts twice. When either read fails, such as
+while another program holds a file, the owner keeps what it has (the plan, or
+the settings, or the defaults when they never read) and reads the files that
+failed again, and only those. Its state is `Reloads`: `retry`, an optional
+`Retry` with a time and the tries left; `failing`, which files the try reads;
+and `had` and `had_settings`, whether each read has worked yet.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Current: the first read works
-    [*] --> Retrying: the first read fails, so nothing runs
+    [*] --> Retrying: the first read fails, so nothing runs, or the settings are the defaults
     Current --> Current: a save, and the read works
     Current --> Retrying: a save, and the read fails, so the plan keeps running
     Retrying --> Current: a save or a try reads the files
@@ -482,6 +496,45 @@ most 5 tries (`RETRIES`) follow one failed read. A try runs when the owner
 wakes at its time, or with the first event after it. One automation that
 cannot run, such as one that breaks a rule after a hand edit, does not fail
 the read: it is logged and left out of the plan.
+
+### Runtime trace
+
+The owner's `Switch` in `apps/runtime/src/trace/switch.rs` holds the trace
+that runs, if any: its number, its writer, the options it writes with, and
+its end time. [Trace](Trace) describes what it records.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    Off --> Recording: settings turn it on, with an end time to come or none
+    Recording --> Recording: a new end time
+    Recording --> Recording: other options, so a new trace starts in a new file
+    Recording --> Off: settings turn it off, or its end time passed
+    Recording --> Off: its time is up
+    Recording --> Off: the writer cannot write
+    Recording --> Off: the runtime quits
+```
+
+- **Starting.** Each start takes the next trace number, so a failure the old
+  writer reports late (`TraceReport::Failed`) stops only the trace with its
+  number. A trace whose writer cannot start, such as when the folder cannot be
+  made, is logged and leaves the trace off.
+- **A new trace.** Whenever the trace changes, the owner sends the new handle
+  to the action thread and detection, and the readers start over with it. Two
+  handles are equal when they record the same categories of the same trace,
+  so the same settings change nothing.
+- **Its time is up.** The owner wakes at the end time (`wake`) and stops the
+  trace. The settings still say `on`; the setup app shows the trace stopped,
+  and turning it on again sets a new end time.
+- **Stopping.** A stopped trace's writer writes what its buffer held and ends
+  on its own time; the owner tells it to stop and never waits for it, and
+  checks on it at its next settings read or wake (`Switch::reap`). Only
+  quitting waits for every writer.
+- **Writer failure.** The writer tells the owner why and ends, and the owner
+  logs it and stops the trace. Each handle that sends to the writer after that
+  turns itself off.
+- **Quitting.** The trace stops after every other thread, so it holds what
+  they did up to their end.
 
 ### Log rotation
 

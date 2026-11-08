@@ -42,6 +42,8 @@ To get an installer of a branch without a release, use one of these:
   engine evaluates them.
 - [Actions](Actions): media, volume, key press, open, and sound actions,
   and how restoring works.
+- [Trace](Trace): the runtime trace, its file format, and what recording
+  costs.
 - [Installer](Installer): what the installer does, builds, the release
   workflow, updates and the update key, and winget.
 - [MCP investigation server](MCP-investigation-server): the local server an
