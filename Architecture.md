@@ -145,14 +145,27 @@ Each thread below is a plain `std::thread`, and each channel is a
 - **Readers.** One per attached application that has automations. Each finds the
   application's window with its [window match](Setup-app#window-matching),
   captures the smallest rectangle that covers the values drawn at the window's
-  current size, and reads each value from its own region of each frame. It sends
-  a `Sample` only when a value changes, and reads less often while nothing
-  changes. When the window closes or changes size, it sends `Unseen`, and the
-  owner forgets the application's values, so no rule acts on a value nobody can
-  see. Each rule stays as it was, run or not, until the values read next decide
-  its condition. When the window closes it looks for one again, once a second,
-  until the application exits. Other kinds of source, such as a log tail or a
-  memory read, join them later
+  current size, and reads each value from its own region of each frame. It
+  sends a `Sample` only when a value changes, and reads less often while
+  nothing changes. When the window closes or changes size, it sends `Unseen`,
+  and the owner forgets the application's values, so no rule acts on a value
+  nobody can see. Each rule stays as it was, run or not, until the values read
+  next decide its condition. When the window closes, when the capture cannot
+  go on, such as after the graphics device was lost, and after
+  `RESTART_AFTER` frames in a row fail, it sends `Unseen` and looks for the
+  window again. After a capture ends that way it waits first, from
+  `FIND_AGAIN`, doubling up to `RESTART_WAIT_MAX` while each new capture ends
+  before reading a frame, and it logs why once until the reason changes.
+  Every `CHECK_AGAIN` it checks that the window still shows and that no other
+  window fits better, such as the main window opening after a launcher's,
+  and looks again if not. It reads only a window of the process the session
+  follows, picked among the windows that fit equally well as
+  [Lifecycle](#lifecycle) describes: one that shows over a minimized one.
+  While no window fits, the window it would read is minimized, or the window
+  that fits best is another process's, it looks every `FIND_AGAIN`, until
+  the application exits. The constants are in
+  `apps/runtime/src/workers/reader.rs`.
+  Other kinds of source, such as a log tail or a memory read, join them later
   ([#3](https://github.com/TheLunchTrae/appy-tappy/issues/3)).
 - **Action worker.** Runs action requests and releases in order and sends
   back what failed. It makes the media and audio controls on its own thread,
@@ -243,9 +256,27 @@ runtime, turns those events into snapshots:
   found.
 
 Each snapshot ends the session of an application whose process is gone, then
-starts one for an application that runs without one. A session follows the
-running process with the lowest ID, so a second copy of an application starts no
-second session, and it takes over when the first exits. A process ID that
+starts one for an application that runs without one. When several running
+processes fit the application's executable pattern, such as two copies or a
+helper beside the application, the snapshot also lists the windows and
+checks which show, and the session follows the process that owns the window
+the reader reads. Both pick it the same way (`read_window` in
+`crates/sources/src/system.rs`) among the windows the application's
+[window match](Setup-app#window-matching) fits best: one of the session's
+own process while it owns one, and otherwise the first that is not
+minimized, then the first. So the values, the session, and the check that a
+key press goes to the application in front all agree on one process. When
+the session's process owns no such window and another does, such as the
+application opening its window after a helper started first, the session
+ends and starts again on that process. A process that owned such a window
+keeps the session for `OWNER_GRACE` (`apps/runtime/src/lifecycle.rs`) after
+it owns none, because an application that switches to full screen replaces
+its window, and the snapshot after the old one closed may not list the new
+one yet; only after that does another copy that owns one take over. While no
+window fits, a session keeps its process, and a new one follows the process
+with the lowest ID. So a second copy of an application starts no second
+session, and it takes over when the first exits or has shown no window
+that fits for that long. A process ID that
 Windows reused for another executable ends the session. An application
 relaunched within 5 seconds that gets its old process ID back keeps its session,
 because a snapshot cannot tell the two processes apart. A crashed application is
