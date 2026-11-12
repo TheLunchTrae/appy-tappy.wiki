@@ -9,6 +9,7 @@
 - [Values](Values)
 - [References](References)
 - [Automations](Automations)
+- [Drafts](Drafts)
 - [Settings](Settings)
 - [Debug page](Debug-page)
 - [The tray icon](The-tray-icon)

@@ -16,6 +16,7 @@ fills up. New to it? Start with [Getting started](Getting-started).
 - [References](References): how AppyTappy knows an application's
   characters, which its number values read with.
 - [Automations](Automations): what to do, and when.
+- [Drafts](Drafts): keep something unfinished and finish it later.
 - [Settings](Settings): starting with Windows, the screenshot shortcut, and
   how often values are read.
 - [Debug page](Debug-page): what AppyTappy is doing, its logs, and a debug
