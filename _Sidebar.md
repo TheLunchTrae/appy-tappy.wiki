@@ -10,6 +10,7 @@
 - [References](References)
 - [Automations](Automations)
 - [Settings](Settings)
+- [Debug page](Debug-page)
 - [The tray icon](The-tray-icon)
 - [Troubleshooting](Troubleshooting)
 

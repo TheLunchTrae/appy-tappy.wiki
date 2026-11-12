@@ -18,6 +18,8 @@ fills up. New to it? Start with [Getting started](Getting-started).
 - [Automations](Automations): what to do, and when.
 - [Settings](Settings): starting with Windows, the screenshot shortcut, and
   how often values are read.
+- [Debug page](Debug-page): what AppyTappy is doing, its logs, and a debug
+  bundle to share when something goes wrong.
 - [The tray icon](The-tray-icon): turn automations off and on, and see
   which ones run.
 - [Troubleshooting](Troubleshooting)
