@@ -20,7 +20,7 @@ draws them. A box is a state, and an arrow is a transition labeled with the
 event that causes it. `[*]` is where the machine starts or ends.
 
 Many messages travel between threads, so a message can arrive after the state
-it was about has gone. Fourteen guards drop such stale messages:
+it was about has gone. Fifteen guards drop such stale messages:
 
 - **Session IDs.** The runtime gives each reader session a new `SessionId`
   (`apps/runtime/src/model.rs`). The owner drops a reading whose session no
@@ -39,7 +39,11 @@ it was about has gone. Fourteen guards drop such stale messages:
   that was discarded, or replaced by one of either kind, is dropped, and so
   is what a [window look](#window-look) found for one. Within one recording,
   the look's gate drops the answer to a look from before **Record more** or
-  a change of the window's size (`Gate::Abandoned`).
+  from before a frame showed the window at another size than the recording
+  is placed at (`Gate::Abandoned`). The
+  [character check](#character-check) remembers the readings it left out
+  under their recording's ID, and keeps none again for another recording
+  (`leftOutOf` in `apps/setup/src/lib/useCharacterCheck.ts`).
 - **Search IDs.** Each search for text like a reference's box gets a new
   `id` from the owner's `search_id`. The owner drops the text reader's text
   for a search that was replaced or forgotten, answers nothing for a picture
@@ -52,6 +56,12 @@ it was about has gone. Fourteen guards drop such stale messages:
   there are. An answer for any other key than the request under way is dropped. What two
   colors read is kept under those and the colors, and shows only while they
   are the same.
+- **Box character keys.** The [character check](#character-check) asks
+  which characters each box of the reference shows under a key made of the
+  box's screenshot and region and the characters' color and tolerance
+  (`boxCharactersKey` in `apps/setup/src/lib/useBoxCharacters.ts`). An
+  answer for a key that no box has anymore, such as where a box was before
+  it moved, is dropped (`arrived`).
 - **Pointer IDs.** A region drag keeps the ID of the pointer that started it
   (`apps/setup/src/lib/drag.ts`). A move, a release, a cancel, or a failed
   capture of any other pointer is dropped, and so is every event but a press
@@ -1524,15 +1534,29 @@ stateDiagram-v2
 - A recording looks in its region alone or over the whole window
   (`Looking`), chosen when it starts and kept for its life. Over the whole
   window it sends frames to the [window look](#window-look) and keeps or
-  counts each run of text the answer holds as a place's crop is. A frame of
-  another window size sets the problem, clears the places the last look
-  found, and is not sent, whenever it arrives. Stopping forgets those
-  places, and so does **Record more**, after a stop that a failure made.
-- Each frame is cropped to the region. A crop of another window size, or one
-  the reader cannot read, sets the recording's `problem` and is skipped while
-  it goes on recording. A crop with no ink is skipped and clears the problem,
-  as does a crop that reads. A capture failure stops the recording, and its
-  problem says why.
+  counts each run of text the answer holds as a place's crop is. A frame
+  the recording is not placed at ([below](#where-a-recording-is-placed))
+  clears the places the last look found and is not sent, whenever it
+  arrives. Stopping forgets those places, and so does **Record more**, after
+  a stop that a failure made.
+- A recording of the whole window holds the sizes of text it looks for
+  (`Sizes` in `recording/find.rs`): the height of the text its region shows
+  on its screenshot, and the height of the text in each of the reference's
+  boxes that differs from the ones held
+  ([Recording](Setup-app#recording)). The set is never empty and only
+  grows: a new recording measures them, and **Record more** measures the
+  boxes again and adds the sizes of the ones drawn since
+  (`Recording::look_for`). No event removes a size; **Discard** and a new
+  recording start the set again. The sizes are in pixels of the window the
+  region was drawn on. Each look carries them scaled to the window size the
+  recording is placed at when its frame goes out. A kept reading holds the
+  size its text was taken for, as it was drawn, and a shape that shows at
+  two sizes is one shape, kept and counted once.
+- Each frame the recording is placed at is cropped to the region as it lies
+  at that size. A crop the reader cannot read sets the recording's `problem`
+  and is skipped while it goes on recording. A crop with no ink is skipped
+  and clears the problem, as does a crop that reads. A capture failure stops
+  the recording, and its problem says why.
 - A crop that shows a shape no kept reading has is kept and sent to the text
   reader, and so is the first crop to carry cleanly a shape that no kept
   reading carries so ([Recording](Setup-app#recording)). Any other crop
@@ -1546,7 +1570,12 @@ stateDiagram-v2
   it: **Stop** and review what it found, or **Discard** it to start a new
   one.
 - **Record more** needs the same region, ink, tolerance, window size, and
-  choice of where to look, and clears the problem. The page sends the
+  choice of where to look, and clears the problem. The window size is that
+  of the screenshot the region was drawn on, whatever size the window has
+  since. The boxes may differ, since they only add sizes to look for, and so
+  may the side the region stays at and the application's answer on its
+  window's size, which **Record more** takes as they are
+  (`Recording::resume`). The page sends the
   stopped recording's own choice of where to look, so only the others can
   differ. When any of them differs (`settingsDiffer`), **Use its
   settings** shows and puts the ink and the tolerance back
@@ -1571,6 +1600,83 @@ stateDiagram-v2
   recording. A save or a try with a box's screenshot, a recording, or a
   compared screenshot of another window size is refused, and the error names
   which one (`check_spec::drawn_size`).
+
+#### Where a recording is placed
+
+A recording of readings is drawn on a screenshot, so its region and the
+sizes of text it looks for are in the pixels of one window size. It holds
+`placed`, the window size it records at and where its region lies there, and
+a `Settle` that says when frames have kept a new size. `Follows`
+(`recording/follow.rs`) is the one rule for what the region and a text size
+are at another window size. It asks the application's answer on how often
+its window changes size: **Often** scales them as a saved value scales
+([Window sizes](Screen-regions#window-sizes)), with the region staying at
+the side the value stays at, and **Rarely** records only at the size the
+region was drawn at. A recording of the region alone records the scaled
+region's pixels, so the region must lie inside the window
+(`Follows::region`). A recording of the whole window only looks near the
+region, so there a region that scales outside the window is moved and cut
+to lie inside it (`Follows::near`). A recording of looks does not follow
+its window ([Recording looks](#recording-looks)).
+
+A size settles on the frame that finds it kept for `SETTLE`, or, when the
+window stops drawing at its new size and sends no such frame, when the page
+next asks for the recording (`Owner::recording_state`, which calls
+`Recording::settled`). The owner then records the newest frame, which shows
+that size, once.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Placed: Record, placed at the size the region was drawn at
+    Placed --> Settling: a frame of another window size
+    Settling --> Placed: a frame of the size it is placed at, when the rule places it there
+    Settling --> Unplaced: a frame of the size it is placed at, when the rule places it nowhere there
+    Settling --> Settling: a frame of yet another size, which starts the wait again
+    Settling --> Placed: a frame or the page's poll finds one size kept for SETTLE, and the rule places the recording there
+    Settling --> Unplaced: a frame or the page's poll finds one size kept for SETTLE, and the rule places the recording nowhere
+    Settling --> Placed: Record more, which forgets the size that had yet to settle
+    Settling --> Unplaced: Record more, which forgets the size that had yet to settle
+    Unplaced --> Settling: a frame of another window size
+    Unplaced --> Placed: Record more, when the rule places the recording at that size as the user has it now
+    Placed --> Unplaced: Record more, when the rule places the recording nowhere at that size
+    Placed --> Unplaced: another example adds a text size, when the rule places the recording nowhere at that size
+```
+
+- **Placed** records each frame of its size: it crops the region as it lies
+  there, or sends the frame to the [window look](#window-look) with the text
+  sizes scaled to it. Each frame means what it means to every reader of a
+  place on the window (`FrameMeaning`).
+- **Settling** records nothing and changes no problem. A drag across many
+  sizes stays here and records none of them. It clears the places the last
+  look found and abandons a look that is out, since both are of the window
+  as it was.
+- **Unplaced** records nothing. The settle, **Record more**, or new text
+  size that places it nowhere, and each frame of its size, sets the
+  recording's `problem` to the reason (`follow::Unplaced`), so a window that
+  draws no new frame still says why:
+  - The recording does not follow the window to that size.
+  - The scaled region reaches outside the window, for a recording of the
+    region alone.
+  - Scaling down made the text shorter than `MIN_TEXT_HEIGHT`, 5 pixels,
+    too few rows to tell one character from another: one of the text sizes
+    a recording of the whole window looks for, or the whole region of a
+    recording of the region alone. Text the user drew that short is not
+    refused at the size drawn or a larger one.
+
+  The first two say to resize the window, and the last to make it larger.
+  It leaves when frames keep a size the rule places the recording at, such
+  as the size the region was drawn at.
+
+- The recording stays what it was through all three: it still counts its
+  time, and **Stop**, **Record more**, and **Discard** work as in
+  **Placed**. A stopped recording takes no frames and is placed nowhere
+  new, also when the page asks for it.
+- **Record more** places the recording again at the size it is placed at,
+  as the application's answer and the examples are by then, so an example
+  that is too small at that size makes it **Unplaced**. It forgets a size
+  that had yet to settle at the stop, since the window may have had any
+  size since: the first frame after it starts the wait at whatever size the
+  window has then.
 
 ### Region drag
 
@@ -1767,7 +1873,11 @@ stateDiagram-v2
 
 A reference being taught learns from `Draft.boxes`
 (`apps/setup/src/lib/boxes.ts`): each box has an ID no other box of the draft
-has, the screenshot it is on, its region, and its text. `boxStep` there is the
+has, the screenshot it is on, its region, and its text. A box added from a
+find whose text nobody typed is also `guessed`: its text is the text
+reader's guess until someone types it, by hand or with an answer of the
+[character check](#character-check), and a retype clears the mark even when
+it types the same text. `boxStep` there is the
 pure `(state, event)` transition over the boxes and the ID of the selected
 box, and `useBoxes` in `apps/setup/src/lib/useBoxes.ts` holds that ID and
 sends each event to the draft's boxes.
@@ -2063,11 +2173,11 @@ answers commands while a look runs. The recording holds a gate (`Gate` in
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> Out: a frame arrives at the window's size, SCAN_EVERY or more after the last one sent
+    Idle --> Out: a frame the recording is placed at arrives, SCAN_EVERY or more after the last one sent
     Out --> Idle: the look answers
     Out --> Idle: the look fails, which stops the recording
     Idle --> Idle: the look thread is gone, which stops the recording
-    Out --> Abandoned: Record more after a stop, or a frame of another size arrives
+    Out --> Abandoned: Record more after a stop, or a frame the recording is not placed at arrives
     Abandoned --> Idle: the look answers or fails, and the answer is dropped
 ```
 
@@ -2089,18 +2199,27 @@ stateDiagram-v2
   the next frame. When **Record more** comes before the answer, the look is
   **Abandoned**: its frame is from before the stop, so its answer is dropped
   too.
-- **An answer after a resize.** A frame of another size than the window had
-  when the region was drawn is a problem and is not looked over. A look that
-  is out then is **Abandoned**, because the places it found text are not
-  where the window shows it now.
+- **An answer after a resize.** A frame the recording is not placed at
+  ([Where a recording is placed](#where-a-recording-is-placed)) is not
+  looked over. A look that is out then is **Abandoned**, because the places
+  it found text are not where the window shows it now. That holds from the
+  first frame of another size, before the size settles, and when the window
+  returns to the size before the answer comes.
 - **Failures.** A look that panics answers that it failed, and a look
   thread that ended refuses the frame. Either stops the recording with
   "Recording stopped: the window could not be looked over. Record more to
   try again.", opens the gate, and forgets the places the last look found.
   **Record more** sends a frame again, and stops the same way if the thread
   is gone.
-- A look takes the 32 runs nearest the recording's region (`MAX_LINES`), so
-  the text around the value is counted before other text in the window.
+- A look takes the 32 runs nearest the recording's region as it lies at the
+  frame's size (`MAX_LINES`), of all the sizes together, so the text around the value is counted before
+  other text in the window.
+- A job carries the sizes of text to look for, as the recording held them
+  when the frame went out, scaled to the frame's window size, and the answer
+  says which of them each run has. Two sizes that scale to one are looked
+  for once, and a run of that size is of the smaller.
+  **Record more** can add a size while a look is out; that look is then
+  **Abandoned**, and the next frame goes out with the sizes as they are.
 
 ### Text reader
 
@@ -2202,9 +2321,15 @@ stateDiagram-v2
 
 The check of a reference's characters one at a time
 (`apps/setup/src/lib/confirm.ts`, held by `useCharacterCheck.ts`) is closed, or
-a `Guide`: the answers given so far, by shape, the places it left out, and a
-cursor. `turn` is its pure `(state, event)` transition, and it answers with
-the next guide and the edits of the places' texts and ticks.
+a `Guide`: the answers given so far, by shape, the places it left out, the
+places that have joined it, and a cursor. Beside it the hook holds `past`,
+the answers of the checks closed since the reference's editor opened, and
+`leftOut`, the readings the open check took from the draft. `turn` is its
+pure `(state, event)` transition for what the user does, and `join` is the
+one for places that show under an open check. Each answers with the next
+guide and the edits of the places' texts and ticks. `heldStep` in
+`useCharacterCheck.ts` is the transition over what the hook holds: the guide
+or none, `past`, and `leftOut`.
 
 ```mermaid
 stateDiagram-v2
@@ -2222,16 +2347,31 @@ stateDiagram-v2
     Unfitted --> Done: Next
     Done --> Unfitted: Back, while text fits no step
     Done --> Character: Back
+    Character --> Character: a place joins
+    Unfitted --> Unfitted: a place joins
+    Done --> Done: a place joins
     Character --> Closed: Back to the screenshot, Back to review, or Escape
     Unfitted --> Closed: Back to the screenshot, Back to review, or Escape
     Done --> Closed: Done, or Escape
+    Character --> Closed: the reference's editor closes
+    Unfitted --> Closed: the reference's editor closes
+    Done --> Closed: the reference's editor closes
 ```
 
-- The places are every [found text](#found-text) the list holds, ticked or
-  not, and every [recording](#recording) reading (`checkPlaces`). The check
-  asks about the finds and the readings that review keeps. A reading that
+- The places are every [box](#reference-boxes) of the reference, every
+  [found text](#found-text) the list holds, ticked or not, and every
+  [recording](#recording) reading (`checkPlaces`). The check asks about the
+  boxes, the finds, and the readings that review keeps. A reading that
   review leaves out joins no step and never changes its keep; it only gets
-  the answers, so its text does not disagree with the kept ones. Each place
+  the answers, so its text does not disagree with the kept ones. A box has
+  no tick (`ticks`): it gets the answers in its text, gets its whole text
+  from them when it has none, and is never left out, so the tile of a
+  shape that is no character names the boxes that still teach it. A box's
+  characters come from `box_characters`, asked once for each place and
+  characters' color (`useBoxCharacters.ts`); until they arrive the box
+  waits like text still being read, and joins when they do. A box that
+  shows no characters is asked nothing: no text fits it, and it has no tick
+  to leave it out with, so it is never on the `Unfitted` stop. Each place
   carries where its characters are in its picture and a name for each one's
   shape (`recording/character.rs`), which is the same for the same shape in
   a find and in a reading.
@@ -2256,6 +2396,19 @@ stateDiagram-v2
   shape's character, and the rest of its text stays. A place the check asks
   about is ticked or kept once all its shapes have answers, and left out
   when one is no character. A tick the user changes afterward stays.
+- **A place joins once its text is read.** The guide names the places that
+  have joined in `seen`: the ones whose text was read when the check opened,
+  and each one since. A place that first shows under an open check, or
+  whose text the reader sends then, gets every answer that stands for its
+  shapes, as the turn that gave the answer would have written it (`join`,
+  which `useCharacterCheck.ts` runs after each render). Its text takes the
+  answered characters, it is left out and remembered in `left` for a shape
+  that is no character, and it is ticked or kept once all its shapes have
+  answers. A reading that review leaves out gets the text and keeps its
+  keep. A place whose text the user typed keeps that text and is only left
+  out. A place joins once, so a text or a tick the user changes afterward
+  stays. One that is gone, or being read again, leaves `seen` and joins
+  anew.
 - **Text that fits no step.** A place whose text has another number of
   characters than its picture has shapes joins no step. Once every one of
   its shapes has an answer, the answers are its text. One still left is the
@@ -2274,23 +2427,52 @@ stateDiagram-v2
   the button is let go. Each step has its own buttons
   (`CharacterCheck.tsx`), so that click lands on no button and answers for
   nothing.
-- Closing forgets the answers. The texts and ticks they wrote stay with the
-  finds and with review.
+- Closing forgets the answers, so the next check asks from the start. The
+  texts and ticks they wrote stay with the boxes, the finds, and review.
+- **A reading the draft keeps already** takes the check's edit on the draft
+  too, so that saving learns what the check wrote (`editedReading`). Its
+  kept text gets only the characters the edit changed, and the draft keeps
+  it or not as before unless the edit changes its keep, so what review
+  changed without **Keep**, a text or a cleared tick, stays review's. A
+  draft text of another length than review's does not line up with the
+  edit and stays as it is. A reading left out goes from the
+  draft, and `leftOut` remembers the text the draft kept it with;
+  **It is a character**, or its tick on the `Unfitted` stop, puts it back
+  with that text. A reading the draft never kept stays off it. Closing
+  forgets `leftOut` with the answers, and a reading of another recording
+  than the one `leftOut` names is not in it.
+- Closing moves the answers into `past`, which only says what the user has
+  confirmed. The characters nobody has confirmed (`unconfirmed`) are the
+  ones a reference saved now would learn from a text reader's guess, a box
+  that is still `guessed` or a kept reading with the reader's text, for a
+  shape that neither an answer, open or past, nor a text the user typed
+  gives that character. A guessed box that shows no characters counts for
+  none, since no answer could confirm it. While there are any, the editor
+  offers **Check characters** under **Not confirmed yet**, above
+  **Save reference** (`CheckOffer.tsx`). The offer is no state: saving
+  never waits for it. It says "confirmed" because
+  [review](#recording) counts a reading as checked once the user keeps it,
+  which confirms none of its characters.
+- **The reference's editor closes** on **Discard** or a save. That closes
+  an open check and forgets `past` and `leftOut` (`forget`), so no answer
+  reaches the next reference's offer.
 
-The check has no failure state of its own: it makes no request, and every
-turn is an edit the list of finds or review takes. What goes wrong is that
-the places change under an open check, and each case recovers on the next
-render (`settle`) or the next answer:
+The check has no failure state of its own, and every turn is an edit the
+list of boxes, the list of finds, or review takes. Its one request asks
+which characters a box shows; a box whose request fails shows none, so the
+check leaves it to the list of boxes instead of waiting for it. What goes
+wrong is that the places change under an open check, and each case recovers
+on the next render (`settle`) or the next answer:
 
-- **A text disagrees with an answer.** The user types over a text by hand,
-  or the text reader's text arrives after the answer. The text stays as it
-  is. The shape counts as unanswered again, so its step shows the other
-  character the text has and asks once more, and the next answer writes
-  every place that shows the shape.
+- **A text disagrees with an answer.** The user types over a text by hand.
+  The text stays as it is. The shape counts as unanswered again, so its
+  step shows the other character the text has and asks once more, and the
+  next answer writes every place that shows the shape.
 - **A place is still being read.** It has no text, so it joins no step and
   is not on the `Unfitted` stop. `Done` says how many are not checked yet.
-  When its text arrives it joins the steps, and the cursor stays where it
-  is: the user reaches the step with **Back**, or by opening the check
+  When its text arrives it joins: it gets the answers that stand, and its
+  other shapes join the steps. The cursor stays where it is: the user
+  reaches a step that asks again with **Back**, or by opening the check
   again, which starts at the first step that still asks.
 - **The step under the cursor is gone.** An edit by hand leaves no place
   that gives a shape the step's character, or a search or a recording is
@@ -2299,15 +2481,6 @@ render (`settle`) or the next answer:
   none of whose places is left.
 - **No places at all.** The check is `Done` and says there is nothing to
   check.
-
-#### Open problems
-
-- [#327](https://github.com/TheLunchTrae/appy-tappy/issues/327): an answer
-  is written only in the turn that gives it, so a place that arrives later
-  does not get it. A place that appears while the check is open and shows a
-  shape answered **Not a character** is not left out. A reading that review
-  leaves out, whose text arrives after an answer and disagrees with it,
-  joins no step, so the step does not ask again and review flags the clash.
 
 ### Bar detection
 

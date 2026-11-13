@@ -422,8 +422,27 @@ character is one shape.
   like its region's, as [Finding more like it](#finding-more-like-it) finds
   them (`find::lines`): in the characters' color and within 15% of the
   height the region's characters had on its screenshot, which starting the
-  recording measures once (`find::sample_height`) and refuses when the
-  region shows no ink there. Each run is cropped with its margin and goes
+  recording measures once (`find::sample_heights`) and refuses when the
+  region shows no ink there. Each of the reference's boxes is one more
+  example of a size (`RecordSpec::examples`): its text is measured the same
+  way, and the recording looks for each height that the look for a size
+  it holds does not take already, within 15% of that size
+  (`find::Sizes`). A box that shows no ink, or that
+  is on a screenshot of another window size, is no example and is left out
+  without a word, since it is a box for teaching first. **Record more**
+  measures the boxes again and adds the sizes drawn since; it drops none,
+  so the counts stay those of one recording. Each size is looked for by
+  itself, among the ink no taller than twice the size and in runs no
+  further apart than the size, as one search finds one. A run that two
+  sizes take is a line once, at the smaller size: the ink of a smaller
+  size's run is left out before a larger size's runs are joined, so text
+  of the larger size beside it is still found. A kept reading holds the
+  size its run was taken for (`size`): how tall its text is in its picture,
+  and the example it is the size of, which differ when the window had
+  another size. Review shows it when the recording looked for more than
+  one. A shape is a character scaled to the
+  grid, so one that shows at two sizes is counted and kept once, and the
+  shapes stay one set across sizes. Each run is cropped with its margin and goes
   through the same counting and keeping as a place's crop, so the bounds
   above hold, and a kept reading is the run's own crop. A run the reader
   cannot split, such as one of more than 24 characters, is skipped. The
@@ -442,13 +461,33 @@ character is one shape.
   in the characters' color does not use up the recording's 256 shapes
   before the value's. The view carries where the last look found text
   (`spots`), which the page outlines on the live window.
-- **Sizes.** A frame of another window size is skipped because a recording
-  has a region and no [pin](Screen-regions#window-sizes): only a value
-  says which side of the window its region keeps its distance from, and a
-  reference's region is drawn only to teach. Placing it at another size
-  would mean guessing the pin, and a wrong guess records other pixels. A
-  reference learned at one size reads at others, since shapes scale to the
-  grid, so the limit is where the recording looks, not what it learns.
+- **Sizes.** A recording follows its window to another size as a saved
+  value does ([Window sizes](Screen-regions#window-sizes)), and
+  `Follows` in `recording/follow.rs` is the one place that says how. For an
+  application whose window changes size often, the region is scaled with
+  `scale::scaled` and a text size with `scale::scaled_length`, both by the
+  window's new height over the height it was drawn at. The region stays at
+  the side the page sends (`RecordSpec::pin`): the value's own when the
+  reference is taught for a value, and the side the region is nearest
+  otherwise (`PinDef::guess`), as the live check places a reference. For an
+  application whose window rarely changes size, nothing is guessed: the
+  recording waits for the size the region was drawn at. A recording of the
+  whole window only looks near its region, so a region that scales outside
+  the window is moved and cut to lie inside it (`scale::scaled_within`)
+  rather than refused. Text that scaling made shorter than
+  `follow::MIN_TEXT_HEIGHT` has too few rows to tell characters apart, so
+  the recording waits for a larger window. A new size counts
+  once frames have kept it for `SETTLE`, so a drag records nothing on its
+  way, and a size at which the recording is not placed is its
+  problem until the window leaves it
+  ([Where a recording is placed](State-machines#where-a-recording-is-placed)).
+  The view carries the size the recording is placed at (`at`), which the
+  page says when it is not the size the region was drawn at, and scales the
+  outlines of the last look by. Shapes scale to the grid, so a character
+  kept at one window size is the same shape at another and is kept once. A
+  wrong side records other pixels at another size, which review shows as
+  readings that are not the value's: that is why the region's side is the
+  value's where there is one, and why the rule is in one place.
 - **Color and tolerance.** The shapes are the ones the recording's own
   characters' color and tolerance show, and "every shape is in a kept
   reading" holds for those. A reference learns the kept crops again with the
@@ -515,6 +554,8 @@ conflict such as one shape typed as `l` in one reading and `1` in another is
 flagged on the reading that causes it. **Record more** goes on with the stopped
 recording only when the region, color, tolerance, and window size are the
 ones it was recorded with, and otherwise says so rather than start over. The
+window size is the one the region was drawn at, not the one the window has
+by then. The
 UI then offers **Use its settings**, which puts the recording's color and
 tolerance back on the draft. A reference taught by itself reads at its first
 box, so its recorded box also goes back where the recording read
@@ -576,13 +617,15 @@ with the columns it came from, and `recording/character.rs` gives the shape
 a name, a hash of it, so the UI can tell that two places show the same
 shape without holding shapes. Finds (`FindView`) and recorded readings
 (`ReadingView`) both carry them, cut with the color and tolerance the place
-was last read with. `lib/confirm.ts` groups the shapes by the character the
-places' texts give them and turns each answer into edits of those texts and
-ticks, so the check keeps no texts of its own, and the list of finds and
-review show what it wrote. An answer edits only the shapes it is about, in
-the turn that gives it, so a text typed by hand afterward stays and reopens
-the question instead. [Character check](State-machines#character-check)
-has its states.
+was last read with, and `box_characters` answers them for a box of the
+draft, cut with the characters' color and tolerance the draft has.
+`lib/confirm.ts` groups the shapes by the character the places' texts give
+them and turns each answer into edits of those texts and ticks, so the check
+keeps no texts of its own, and the list of finds and review show what it
+wrote. An answer edits only the shapes it is about, in the turn that gives
+it and in each place whose text is read afterward, so a text typed by hand
+afterward stays and reopens the question instead.
+[Character check](State-machines#character-check) has its states.
 
 ### Recording looks
 
@@ -952,6 +995,20 @@ saved file is held to and takes nothing else from it:
 - A zip file with two entries of one name is refused, since which one is
   read would be the zip reader's choice.
 - A picture the file names and the zip file lacks is refused by name.
+- Each picture's size comes from its PNG header as it is read, and nothing
+  is decoded until all of them together hold no more pixels than
+  `LARGEST_PICTURE`, 7680 by 4320, the most one picture may hold
+  ([Saved pictures](Screen-regions#saved-pictures)). A picture's pixels
+  can cost thousands of times its file's bytes, so the 16 MB budget bounds
+  none of them. An 8K display's worth is far more than a definition's crops
+  of a window hold. A picture without a PNG header, or larger than AppyTappy
+  reads, is refused with the value or reference that names it, in the words
+  a saved file's would be.
+- Reading the values decodes no more than `MAX_DECODED_PIXELS`, four pictures
+  of `LARGEST_PICTURE`, in all. `saved::build` decodes a reference's pictures
+  again for each value and fix that reads with it, so a file that holds few
+  pixels can still ask for many. A reference's text is small, so many values
+  can read with it.
 - Each picture takes the name the setup app gives it: `sample_name` for a
   reference's samples in order, and `state_image_name` for a value's states,
   with each fix's pictures in the set of its place among the fixes. The file's
@@ -965,9 +1022,10 @@ saved file is held to and takes nothing else from it:
 
 `Shared::of` holds an application to the same rules, and `pack` reads back
 what it packed with `unpack` and refuses what that refuses, such as an
-application whose pictures hold more than an import reads. So an application
-that AppyTappy exports is one it imports; a property test packs and unpacks
-generated definitions.
+application whose pictures hold more bytes or pixels than an import reads.
+So an application that AppyTappy exports is one it imports; a property test
+packs and unpacks generated definitions. A refused export says what to
+change when the pixels are the cause.
 
 `import_app` unpacks the bytes again and saves the application with
 `AppStore::create`. It makes the folder under a new ID from `new_app_id`,
@@ -1020,7 +1078,9 @@ The setup app keeps each in its own folder under
 first saved (`apps/setup/src-tauri/src/drafts.rs`). The folder holds
 `draft.json` and, for a value, fix, or reference, the capture's screenshots,
 each as `shot-{index}.png` under the index it has in the capture, so the
-indexes of removed screenshots stay empty. The runtime never reads this
+indexes of removed screenshots stay empty. A screenshot larger than
+AppyTappy reads back is left out too, and `save_draft` adds a sentence to the
+draft's to-do list to make the window smaller and take it again. The runtime never reads this
 folder, so a draft never runs and the authoring files never hold an
 unfinished item.
 

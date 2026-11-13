@@ -47,8 +47,11 @@ select **Capture this window**, as the first step of
    [record readings](#record-readings) to collect them as they show.
 5. **Save.** Select **Save reference**. A reference with characters still
    missing saves too: the editor says so next to the button, and you can
-   teach them later. To finish it later instead, select **Save as draft**
-   ([Drafts](Drafts)). A draft doesn't keep a recording.
+   teach them later. When some of its characters are AppyTappy's guesses
+   that nobody has confirmed, **Not confirmed yet** above the button
+   [offers to check them](#check-before-you-save) first. To finish it later
+   instead, select **Save as draft** ([Drafts](Drafts)). A draft doesn't
+   keep a recording.
 
 The box at the bottom of the panel shows what the reference reads on the
 live window, a few times a second. When it can't read the window, it says why
@@ -190,7 +193,9 @@ added. A reference with no list of what it needs lists every find.
 
 Draw the box tightly around the text first, since the finds' characters must
 be about as tall as the text in it; a comma or a mark below them does not
-count. Text of another size is skipped, and the list says how much. One search
+count. Text of another size is skipped, and the list says how much. To find
+that text, select a box around some text of that size, or draw one, and then
+select **Find more like it**. One search
 lists at most 12 finds; add those, then select **Find more like it** again, and
 it lists the rest, leaving out what you added.
 
@@ -198,9 +203,10 @@ it lists the rest, leaving out what you added.
 
 AppyTappy tends to misread a character the same way wherever it shows, such
 as every `7` as a `1`. **Check characters** lets you fix that once instead of
-in each text. It shows above the list of finds and in a recording's review,
-and goes through the characters of the listed finds and the kept readings
-together.
+in each text. It shows above the list of finds, in a recording's review, and
+under **Not confirmed yet** above **Save reference**. It goes through the
+characters of the boxes, the listed finds, and the kept readings together,
+so one answer also fixes a box you drew by hand.
 
 1. **Answer for each character.** Each step shows one character, drawn
    large, and every place that shows it, with the character outlined. When
@@ -222,13 +228,23 @@ together.
    characters. A place like that gets its text by itself when your answers
    cover all its characters.
 4. **Finish.** **Done**, **Back to the screenshot**, **Back to review**, or
-   Escape closes the check. The texts it fixed stay in the list of finds and
-   in review, where you add or keep them as before.
+   Escape closes the check. The texts it fixed stay in the list of boxes,
+   in the list of finds, and in review, where you add or keep them as
+   before. A reading the reference keeps already has its fixed text right
+   away. One that shows what is not a character is kept no longer, and
+   **It is a character** keeps it again.
 
 **Skip** goes on without answering, and **Back** returns to the step before.
 A find whose characters you all answered for is ticked, and you can clear
 the tick afterward. A reading that review leaves out is not asked about and
 stays left out, and its text gets your answers too.
+
+A box has no tick. It gets your answers in its text, and a box with no text
+gets its text once your answers cover every character it shows. A box that
+shows something you answered **Not a character** for still teaches it, and
+the tile names the box: delete it, or draw it around the characters alone.
+The check leaves out a box in whose picture AppyTappy finds no characters,
+since no answer could be about it: fix that box in its row under **Boxes**.
 
 You can still change any text by hand. An answer changes only the character
 it is about, in the places that show it, and never a text you typed since.
@@ -236,9 +252,28 @@ When a text you typed gives a character another answer than you gave in the
 check, the check asks about that character again.
 
 A find that AppyTappy is still reading has no text to check. The last
-screen says how many are still being read. Their characters join the steps
-once the text arrives: go **Back** to them, or select **Check characters**
-again.
+screen says how many are still being read. Once its text arrives, it gets
+the answers you gave already, **Not a character** included, and any other
+character it shows joins the steps: go **Back** to them, or select
+**Check characters** again. The same holds for a find or a reading that
+first shows while the check is open.
+
+### Check before you save
+
+**Not confirmed yet** shows above **Save reference** while the reference
+learns a character that is AppyTappy's guess: it is in a find you added, or
+a reading you kept, with the text AppyTappy gave it, and nobody has
+confirmed that character by itself. You confirm a character when you answer
+for it in **Check characters**, or type it yourself, in that text or in
+another one that shows the same shape.
+
+Keeping a reading in review doesn't confirm its characters. That is why a
+character can show here after **Found, not checked yet** under
+[**Recording**](#record-readings) has let it go: review counts a reading you
+keep as checked, and **Not confirmed yet** asks about each character.
+
+**Check characters** there opens the check. You can also select
+**Save reference** as it is: the offer never holds the save up.
 
 ## What a reference can't learn
 
@@ -375,11 +410,32 @@ a reference cannot learn it as one character:
 [What a reference can't learn](#what-a-reference-cant-learn) says what to
 type for it.
 
-Keep the window the size it was when you took the screenshot the recorded
-region is on: at another size, recording pauses and says to resize the
-window. Every screenshot with a box, and the recording, must have that size
-too, and the reference says which one does not. What a reference learned still reads
-at other sizes. If the window's capture fails for a moment, recording stops
+You can change the window's size while you record. How the recording
+follows depends on what you answered for the application under
+**How often does this window change size?**:
+
+- **Often.** Recording goes on. Once the window has kept its new size for a
+  moment, the recorded place is scaled to it and keeps its distance from
+  the side of the window the value stays at, or the side it is nearest when
+  the reference is taught by itself, and a recording of the whole window looks
+  for the text sizes scaled the same way. **Recording** then says so, such
+  as **The window is 1280 × 720 now, so the place is scaled to it.** A
+  character that looks the same at two window sizes is kept once.
+  Recording pauses and says why in two cases. A recording of one place
+  pauses when the scaled place would reach outside the window. A recording
+  of the whole window still looks there, starting near the edge the place
+  passed. Either pauses when the window is so small that the scaled text is
+  under 5 pixels tall, too small to tell the characters apart. Recording
+  goes on when you make the window larger. The window need not redraw for
+  any of this: a window that shows nothing new at its new size is followed
+  too.
+- **Rarely.** Recording pauses at another size and says to resize the
+  window. It goes on when the window is back at the size it had on the
+  screenshot the recorded place is on.
+
+Every screenshot with a box that teaches the reference, and the recording,
+must have the size the reference reads at, and the reference says which one
+does not. What a reference learned still reads at other sizes. If the window's capture fails for a moment, recording stops
 and says why; select **Record more** once the window shows again. If the
 window closes, nothing more can be recorded from it. Review and keep the
 readings you want, then select **Save reference**, which still works after
@@ -427,6 +483,29 @@ the place itself. While it records, the window shows an
 outline around each piece it found the last time it looked, and **Recording
 the whole window** says in how many places that was.
 
+An application can show the same characters at more than one size, such as a
+small counter and a large total. Each [box](#boxes) is one more example of a
+size:
+
+1. Before you start, draw a box around some text of the other size, on a
+   screenshot of the same window size. The box needs no text typed in it to
+   be an example, and a box you typed text in is one too.
+2. Select **Start recording**. **Recording the whole window** says which
+   sizes it looks for, such as
+   **Looking for text of 2 sizes: 14 px and 28 px tall**. Two examples of
+   nearly the same height count as one size.
+3. In review, each reading says which size it is, such as
+   **text 28 px tall**, when the recording looked for more than one. That
+   is how tall the text is in the reading's picture. A reading recorded
+   while the window had another size names the size it was scaled from too,
+   such as **text 28 px tall, the 14 px size scaled**.
+
+To add a size to a recording you stopped, draw a box around some text of
+that size and select **Record more**. A recording keeps the sizes it has: to
+drop one, **Discard** the recording and start a new one. A character that
+looks the same at two sizes is kept once, so a second size adds readings only
+for the shapes it draws differently.
+
 It has limits, and review is where you deal with them:
 
 - **It can pick up other text.** A menu's label or a name in the same color
@@ -445,9 +524,9 @@ It has limits, and review is where you deal with them:
   longer than one place, and on a large window one look can take longer
   than half a second, so text that shows only briefly can be missed.
   **This place** looks about 30 times a second.
-- **It finds one size.** Text much larger or smaller than the example's is
-  not collected. What the reference learns still reads at other
-  sizes.
+- **It finds the sizes it has an example of.** Text much larger or smaller
+  than every example's is not collected. What the reference learns still
+  reads at other sizes.
 - **It reads text by itself on a line.** Text that touches other things in
   the same color, or a line of more than 24 characters, is skipped.
 
