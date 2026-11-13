@@ -36,7 +36,10 @@ it was about has gone. Fourteen guards drop such stale messages:
   generation is dropped.
 - **Recording IDs.** Each recording, of readings or of looks, gets a new `id`
   from one counter, so text that the text reader sends back for a recording
-  that was discarded, or replaced by one of either kind, is dropped.
+  that was discarded, or replaced by one of either kind, is dropped, and so
+  is what a [window look](#window-look) found for one. Within one recording,
+  the look's gate drops the answer to a look from before **Record more** or
+  a change of the window's size (`Gate::Abandoned`).
 - **Search IDs.** Each search for text like a reference's box gets a new
   `id` from the owner's `search_id`. The owner drops the text reader's text
   for a search that was replaced or forgotten, answers nothing for a picture
@@ -310,11 +313,11 @@ stateDiagram-v2
     Capturing --> Capturing: Trace, handed on to the frame handler
     Capturing --> Capturing: Resizing, the size settles again from then
     Capturing --> Capturing: a size where no value reads settles, why each is not read
-    Capturing --> Closing: Lost or Failing from the frame handler
+    Capturing --> Closing: Lost, Failing, or Panicked from the frame handler
     Capturing --> Closing: a size where a value reads settles, Resized
     Capturing --> Closing: every CHECK_AGAIN, the window is hidden or session_window picks another
     Closing --> Finding: Resized, or the check, after Unseen
-    Closing --> Backoff: Lost or Failing
+    Closing --> Backoff: Lost, Failing, or Panicked
     Backoff --> Finding: the backoff wait passes
     Capturing --> Closing: Stop
     Closing --> [*]: Stop, during the capture or while it closes
@@ -342,12 +345,12 @@ The thread can also panic in any state, which ends it.
   starts at the first value's drawn size.
 - **Capturing.** `watch` waits on `control` until the next `CHECK_AGAIN` or
   until a new size settles, whichever comes first. The capture's frame handler
-  runs on another thread and sends `Lost`, `Resizing`, `Failing`, or
-  `Recovered` back to this one. A `Trace` from the owner goes on to the frame
-  handler over its own channel, and the capture goes on. Each `CHECK_AGAIN`,
-  `moved_on` checks that the window still shows and that `session_window`
-  still picks it, which it does while the window shows and fits as well as
-  any, because a hidden window sends no frames and no close.
+  runs on another thread and sends `Lost`, `Resizing`, `Failing`,
+  `Panicked`, or `Recovered` back to this one. A `Trace` from the owner goes
+  on to the frame handler over its own channel, and the capture goes on.
+  Each `CHECK_AGAIN`, `moved_on` checks that the window still shows and that
+  `session_window` still picks it, which it does while the window shows and
+  fits as well as any, because a hidden window sends no frames and no close.
 - **Settling.** `Resizing` names the size frames show now, and a `Settle`
   (`crates/sources/src/screen/settle.rs`) waits for it to hold for `SETTLE`,
   250 ms, starting again at each other size. The wait runs on this thread's
@@ -371,13 +374,18 @@ The thread can also panic in any state, which ends it.
   so a new layout needs a new capture.
 - **Closing.** The thread closes the capture first, then drops what the closed
   capture sent after the message that ended it, still counting a `Stop` and a
-  `Recovered`. When the 2 second check ended the capture, it then sends
-  `Unseen`, so no reading from the old capture can follow it.
-- **Backoff.** After `Lost` or `Failing`, the thread waits before it looks
-  again: `FIND_AGAIN` at first, doubling up to `RESTART_WAIT_MAX` while each new
-  capture ends before it reads a frame. It logs the reason once until the reason
-  changes. A restarted capture that reads a frame sends `Recovered`, which
-  resets both.
+  `Recovered`. A `Lost`, `Failing`, or `Panicked` among them, after
+  `Resized` or the check ended the capture, is dropped too: that capture is
+  closed already, and the next one starts at once, without a backoff. When
+  the 2 second check ended the capture, it then sends `Unseen`, so no
+  reading from the old capture can follow it.
+- **Backoff.** After `Lost`, `Failing`, or `Panicked`, the thread waits
+  before it looks again: `FIND_AGAIN` at first, doubling up to
+  `RESTART_WAIT_MAX` while each new capture ends before it reads a frame. It
+  logs the reason once until the reason changes. A restarted capture that
+  reads a frame sends `Recovered`, which resets both. A frame whose reading
+  panicked was not read, so a capture that panics on its first frame waits
+  twice as long as the last and logs nothing new.
 - **A new trace.** `Trace` from the owner reaches the thread in any state.
   While it waits or closes a capture, the thread keeps it for its next
   capture, which starts with it; while it captures, it hands it on too. No
@@ -392,14 +400,6 @@ The thread can also panic in any state, which ends it.
   [Per-application run state](#per-application-run-state) describes, and a
   reader that the session stopped has its `Ended` dropped there.
 
-#### Open problems
-
-- [#318](https://github.com/TheLunchTrae/appy-tappy/issues/318): a panic in
-  the capture's frame handler runs on the capture thread, so the reader keeps
-  waiting for frames and its values stop reading until it closes the
-  capture, which it does when the window changes, the read interval changes,
-  or the session stops.
-
 ### Frame handler
 
 `FrameReader::handle` runs once per frame and acts on what the frame means,
@@ -412,10 +412,10 @@ the reader frames show), `last` (each value's last reading), `problems`
 (the problems said for each value since it was last read, handed to the reader while frames show
 another size), `heard` (where the reader gives it back), `seen` (whether
 it sent a reading since it last sent `Unseen`), `failures` (frames in a
-row that failed), `restarted` (whether the reader started this capture
-again after the last one ended), `ended` (whether it told the reader
-its capture ended), and `trace` (what it records to, the newest that the
-reader handed it before the frame).
+row that failed), `restart` (whether the reader started this capture
+again after the last one ended, and whether a frame came since), `ended` (whether it told the reader
+its capture ended or that handling a frame panicked), and `trace` (what it
+records to, the newest that the reader handed it before the frame).
 
 ```mermaid
 stateDiagram-v2
@@ -426,6 +426,7 @@ stateDiagram-v2
     Reading --> Reading: its own size again, Resizing
     Reading --> Ended: the capture ended, Unseen and Lost
     Reading --> Ended: RESTART_AFTER frame errors in a row, Unseen and Failing
+    Reading --> Ended: handling the frame panics, Unseen and Panicked
     Ended --> [*]: the reader closes the capture
 ```
 
@@ -438,7 +439,16 @@ stateDiagram-v2
 - The capture ends, as when the window closes, the graphics device is lost, or
   the frame pool cannot follow the window to a new size, with a
   `NotConnected` error.
-- After a restart, the first good frame sends `Recovered` to the reader thread.
+- After a restart, the first good frame sends `Recovered` to the reader
+  thread once it is handled without a panic, so a capture that panics on it
+  has not recovered.
+- `handle` runs on the capture's thread, so it catches a panic while it acts
+  on a frame, sends `Unseen` as when the capture ends, and sends `Panicked`
+  with the panic's message. Unwound, the panic would end the capture's
+  thread, and the reader would hear of it only once it closed the capture.
+  `seen` turns true only once a reading was sent and false only once
+  `Unseen` was, so a panic between them cannot leave it wrong, and a
+  capture that panicked before it sent a reading sends no `Unseen`.
 - **Ended.** The capture can still hand frames to the handler until the reader
   closes it. The handler reads none of them, so nothing it sends follows
   `Unseen`.
@@ -1464,6 +1474,13 @@ stateDiagram-v2
     Ended --> None: Discard, Change window, a window is picked, or the flow closes
 ```
 
+- A recording looks in its region alone or over the whole window
+  (`Looking`), chosen when it starts and kept for its life. Over the whole
+  window it sends frames to the [window look](#window-look) and keeps or
+  counts each run of text the answer holds as a place's crop is. A frame of
+  another window size sets the problem, clears the places the last look
+  found, and is not sent, whenever it arrives. Stopping forgets those
+  places, and so does **Record more**, after a stop that a failure made.
 - Each frame is cropped to the region. A crop of another window size, or one
   the reader cannot read, sets the recording's `problem` and is skipped while
   it goes on recording. A crop with no ink is skipped and clears the problem,
@@ -1481,8 +1498,10 @@ stateDiagram-v2
   recording stays full when it stops and when **Record more** goes on with
   it: **Stop** and review what it found, or **Discard** it to start a new
   one.
-- **Record more** needs the same region, ink, tolerance, and window size, and
-  clears the problem. When any of them differs (`settingsDiffer`), **Use its
+- **Record more** needs the same region, ink, tolerance, window size, and
+  choice of where to look, and clears the problem. The page sends the
+  stopped recording's own choice of where to look, so only the others can
+  differ. When any of them differs (`settingsDiffer`), **Use its
   settings** shows and puts the ink and the tolerance back
   (`withRecordedInk`). A reference taught by itself read at a box, and the
   [Reference boxes](#reference-boxes) machine keeps the ID of the box each
@@ -1987,6 +2006,55 @@ An edit has the switch. It starts in **Area** when its value saved a reading
 area and in **Fixed** otherwise, and moves as a new value does; the owner
 refuses an edit that names a reading area for a Color or a State check.
 
+### Window look
+
+A recording of the whole window has its frames looked over on a thread of
+its own (`apps/setup/src-tauri/src/recording/look.rs`), so the owner thread
+answers commands while a look runs. The recording holds a gate (`Gate` in
+`recording.rs`) that lets one frame out at a time.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Out: a frame arrives at the window's size, SCAN_EVERY or more after the last one sent
+    Out --> Idle: the look answers
+    Out --> Idle: the look fails, which stops the recording
+    Idle --> Idle: the look thread is gone, which stops the recording
+    Out --> Abandoned: Record more after a stop, or a frame of another size arrives
+    Abandoned --> Idle: the look answers or fails, and the answer is dropped
+```
+
+- **Idle** holds when the last frame that went out arrived. A frame less
+  than `SCAN_EVERY` after it is skipped and not counted. The first frame
+  goes out at once.
+- **Out** skips every frame, so the owner holds one frame for the look and
+  no queue of them. A look that takes longer than `SCAN_EVERY` makes the
+  looks rarer: the next frame goes out when the answer comes.
+- **Abandoned** is a look that is out and whose answer no longer counts. It
+  skips every frame like **Out**, and when the answer comes the next frame
+  goes out at once.
+- The answer (`Message::Looked`) carries the recording's ID and when its
+  frame arrived. The owner drops one for a recording that was discarded or
+  replaced. The recording counts and keeps the runs it holds, and sends each
+  new reading to the [text reader](#text-reader).
+- **An answer after a stop.** The gate opens and what the look saw is
+  dropped, since a stopped recording keeps no more. **Record more** sends
+  the next frame. When **Record more** comes before the answer, the look is
+  **Abandoned**: its frame is from before the stop, so its answer is dropped
+  too.
+- **An answer after a resize.** A frame of another size than the window had
+  when the region was drawn is a problem and is not looked over. A look that
+  is out then is **Abandoned**, because the places it found text are not
+  where the window shows it now.
+- **Failures.** A look that panics answers that it failed, and a look
+  thread that ended refuses the frame. Either stops the recording with
+  "Recording stopped: the window could not be looked over. Record more to
+  try again.", opens the gate, and forgets the places the last look found.
+  **Record more** sends a frame again, and stops the same way if the thread
+  is gone.
+- A look takes the 32 runs nearest the recording's region (`MAX_LINES`), so
+  the text around the value is counted before other text in the window.
+
 ### Text reader
 
 The text reader (`apps/setup/src-tauri/src/recording/ocr.rs`) runs on its own thread. It
@@ -2082,6 +2150,117 @@ stateDiagram-v2
   why. A reread that fails leaves the finds as they were and says why above
   the list. A failed check of which finds the reference can learn flags
   none, since the save learns the text again.
+
+### Character check
+
+The check of a reference's characters one at a time
+(`apps/setup/src/lib/confirm.ts`, held by `useCharacterCheck.ts`) is closed, or
+a `Guide`: the answers given so far, by shape, the places it left out, and a
+cursor. `turn` is its pure `(state, event)` transition, and it answers with
+the next guide and the edits of the places' texts and ticks.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Closed
+    Closed --> Character: Check characters, and a step still asks
+    Closed --> Unfitted: Check characters, and only text that fits no step is left
+    Closed --> Done: Check characters, and nothing is left to ask
+    Character --> Character: Yes, Skip, or Back to another step
+    Character --> Character: a shape is retyped, and the step has shapes left
+    Character --> Character: Not a character, or It is a character
+    Character --> Character: a retyped shape was the step's last, and a step follows
+    Character --> Unfitted: Yes, Skip, or the last shape retyped on the last step, while text fits no step
+    Character --> Done: Yes, Skip, or the last shape retyped on the last step
+    Unfitted --> Character: Back
+    Unfitted --> Done: Next
+    Done --> Unfitted: Back, while text fits no step
+    Done --> Character: Back
+    Character --> Closed: Back to the screenshot, Back to review, or Escape
+    Unfitted --> Closed: Back to the screenshot, Back to review, or Escape
+    Done --> Closed: Done, or Escape
+```
+
+- The places are every [found text](#found-text) the list holds, ticked or
+  not, and every [recording](#recording) reading (`checkPlaces`). The check
+  asks about the finds and the readings that review keeps. A reading that
+  review leaves out joins no step and never changes its keep; it only gets
+  the answers, so its text does not disagree with the kept ones. Each place
+  carries where its characters are in its picture and a name for each one's
+  shape (`recording/character.rs`), which is the same for the same shape in
+  a find and in a reading.
+- The steps follow from the places' texts and the answers (`steps`); the
+  guide holds neither. A place whose text has one character for each of its
+  shapes gives each shape that character. A shape goes with its answer, or
+  else with the character most places give it. The characters the reference
+  needs come first.
+- **Yes** answers each unanswered shape of the step with the step's
+  character and goes on. A character typed under a shape, and committed with
+  Enter or by leaving the field, answers that shape with it and stays on the
+  step while it has shapes left; when it was the last, the check goes to the
+  stop that follows. **Not a character** answers that a shape is none, and
+  the kept places that show it are left out and remembered in `left`. The
+  shape stays in its step, where **It is a character** takes the answer back
+  and keeps those places again, unless another of their shapes is no
+  character. **Skip** and **Back** move without answering and stop at the
+  ends.
+- Each answer edits the places through the same edits the list of finds and
+  review make (`changes`), in the turn that gives it and only for the shapes
+  that turn answers: every place that shows one gets the answer at that
+  shape's character, and the rest of its text stays. A place the check asks
+  about is ticked or kept once all its shapes have answers, and left out
+  when one is no character. A tick the user changes afterward stays.
+- **Text that fits no step.** A place whose text has another number of
+  characters than its picture has shapes joins no step. Once every one of
+  its shapes has an answer, the answers are its text. One still left is the
+  `Unfitted` stop, where the user types its text or leaves it out. The stop
+  names its places when the check comes to it and lists those until it
+  leaves, so a text that fits by now stays while the user types it. **Next**
+  takes each listed text that fits as the answer for its shapes that had
+  none, and goes to `Done`.
+- Escape closes the check, or review when the check is not open over it:
+  one listener on the window decides for both (`escapeCloses` in
+  `useCharacterCheck.ts`), so review never closes underneath the check. It
+  hears the key after whatever has focus, and skips one that a question, a
+  hint, or a shortcut being chosen took and marked with `preventDefault`.
+- A character typed under a shape commits when the field loses focus, which
+  pressing a button causes, and can move the check to its next stop before
+  the button is let go. Each step has its own buttons
+  (`CharacterCheck.tsx`), so that click lands on no button and answers for
+  nothing.
+- Closing forgets the answers. The texts and ticks they wrote stay with the
+  finds and with review.
+
+The check has no failure state of its own: it makes no request, and every
+turn is an edit the list of finds or review takes. What goes wrong is that
+the places change under an open check, and each case recovers on the next
+render (`settle`) or the next answer:
+
+- **A text disagrees with an answer.** The user types over a text by hand,
+  or the text reader's text arrives after the answer. The text stays as it
+  is. The shape counts as unanswered again, so its step shows the other
+  character the text has and asks once more, and the next answer writes
+  every place that shows the shape.
+- **A place is still being read.** It has no text, so it joins no step and
+  is not on the `Unfitted` stop. `Done` says how many are not checked yet.
+  When its text arrives it joins the steps, and the cursor stays where it
+  is: the user reaches the step with **Back**, or by opening the check
+  again, which starts at the first step that still asks.
+- **The step under the cursor is gone.** An edit by hand leaves no place
+  that gives a shape the step's character, or a search or a recording is
+  replaced or forgotten. The cursor moves to the first step that still
+  asks, or to `Unfitted` or `Done`. The same holds for an `Unfitted` stop
+  none of whose places is left.
+- **No places at all.** The check is `Done` and says there is nothing to
+  check.
+
+#### Open problems
+
+- [#327](https://github.com/TheLunchTrae/appy-tappy/issues/327): an answer
+  is written only in the turn that gives it, so a place that arrives later
+  does not get it. A place that appears while the check is open and shows a
+  shape answered **Not a character** is not left out. A reading that review
+  leaves out, whose text arrives after an answer and disagrees with it,
+  joins no step, so the step does not ask again and review flags the clash.
 
 ### Bar detection
 
