@@ -20,17 +20,28 @@ draws them. A box is a state, and an arrow is a transition labeled with the
 event that causes it. `[*]` is where the machine starts or ends.
 
 Many messages travel between threads, so a message can arrive after the state
-it was about has gone. Eleven guards drop such stale messages:
+it was about has gone. Fourteen guards drop such stale messages:
 
 - **Session IDs.** The runtime gives each reader session a new `SessionId`
   (`apps/runtime/src/model.rs`). The owner drops a reading whose session no
   longer runs.
+- **Reader numbers.** A session numbers its readers with a `ReaderNumber`,
+  which each reader sends with every value it reads, when its values can no
+  longer be seen, and when it ends. The owner drops each of those unless it
+  carries the number of the session's newest reader and that reader has not
+  ended (`Model::read_by`): what a reader that the session replaced still
+  sent, and what the capture of a reader that panicked still read.
 - **Generations.** The setup app's owner thread adds 1 to `generation` each
   time it starts or stops a capture. A frame or a failure from an older
   generation is dropped.
 - **Recording IDs.** Each recording, of readings or of looks, gets a new `id`
   from one counter, so text that the text reader sends back for a recording
   that was discarded, or replaced by one of either kind, is dropped.
+- **Search IDs.** Each search for text like a reference's box gets a new
+  `id` from the owner's `search_id`. The owner drops the text reader's text
+  for a search that was replaced or forgotten, answers nothing for a picture
+  asked of one, and rereads nothing for one
+  (`apps/setup/src-tauri/src/owner/found.rs`).
 - **Overlay numbers.** Each overlay capture gets its own number from
   `Overlays::next`, and a reading from an older capture is dropped.
 - **Detection keys.** The capture screen keys a bar detection by its region,
@@ -42,6 +53,9 @@ it was about has gone. Eleven guards drop such stale messages:
   (`apps/setup/src/lib/drag.ts`). A move, a release, a cancel, or a failed
   capture of any other pointer is dropped, and so is every event but a press
   once the drag is over.
+- **Press numbers.** A drag over the live window numbers each press, which
+  starts taking a screenshot (`apps/setup/src/lib/liveDraw.ts`). A screenshot
+  that arrives with another press's number is dropped.
 - **Check numbers.** The capture screen gives each check or saved value's
   edit it tries on the live window a number, which is in force from when the
   owner took it until the draft changes or it is tried again. An answer to a
@@ -121,7 +135,9 @@ stateDiagram-v2
   `DetectionEnded` however it ends, a panic included (`workers::tell_end`),
   and a send to detection that fails has the owner send itself the same
   event, so the owner stops either way; the join at the end reports the
-  panic.
+  panic. A reader also tells the owner when it ends, and the owner starts
+  another in the same session, as
+  [Per-application run state](#per-application-run-state) describes.
 - **Undoing.** `model.set_enabled(false)` stops every running application and
   queues the undo of what its automations changed. The owner then drops the
   job sender and joins the action thread, which runs the queued undos before
@@ -208,7 +224,10 @@ automations run while all of these hold:
 - The plan has automations for it.
 
 When they all hold, the application has an entry in `running`, keyed by its
-reader's `SessionId`, with its engine session and its newest plan. The model
+reader's `SessionId`, with its engine session and its newest plan. The entry
+also says whether a reader reads the application's values: `read_again` is
+empty while the reader with the entry's `ReaderNumber` reads, and holds the
+time the next reader starts while the last one ended. The model
 holds no channel and no trace: each change returns `Order`s, the model's own
 type, and the owner turns each into a message for a reader or the action
 thread.
@@ -222,6 +241,7 @@ stateDiagram-v2
     Running --> Attached: disabled, or a reload drops it
     Running --> Running: a reload changes what it runs, so it stops and starts again
     Running --> Running: a reload changes only its names, which it takes as it runs
+    Running --> Running: its reader ends, and after a wait the next one starts
     Running --> Detached: Exited
     Attached --> Detached: Exited
 ```
@@ -244,10 +264,33 @@ stateDiagram-v2
 - **A new read interval.** `restart_readers` stops each running
   application's reader that reads at another interval and starts it again in
   the same session, and calls `forget_values` first, as for `Unseen`, because
-  the new reader sends its first readings whether or not they changed. A
-  reading the old reader sent just before it stopped can still arrive after
-  that, a few milliseconds old. A new trace restarts nothing: it reaches each
-  reader as a message, as [Runtime trace](#runtime-trace) describes.
+  the new reader sends its first readings whether or not they changed. What
+  the old reader sent just before it stopped carries its number, so it is
+  dropped. A new trace restarts nothing: it reaches each reader as a
+  message, as [Runtime trace](#runtime-trace) describes.
+- **A reader that ended.** A reader thread sends `Reading::Ended` with its
+  `ReaderNumber` as the last thing it does, however it ends
+  (`workers::tell_end`). When the number is that of the session's newest
+  reader, nothing stopped the reader, such as when it panicked:
+  `reader_ended` calls `forget_values`, as for `Unseen`, and sets
+  `read_again`, and the owner logs that the application's reader ended and
+  joins the thread, which logs its panic. The session keeps running, with
+  its rule state, and reads nothing until `read_again`: a panic drops the
+  reader's capture without waiting for it, so the capture can still send
+  what it read, which is dropped like a replaced reader's. Then the owner
+  wakes with `Due`, and `recheck` starts the session's next reader, with the
+  next number. The wait is 1 second (`READ_AGAIN`) the first time and
+  doubles each time a reader of the session ends, up to 30 seconds
+  (`READ_AGAIN_MAX`), so a reader that panics each time it starts costs one
+  thread and three log lines for each wait. A reader that ends after it ran
+  for `READ_AGAIN_MAX` waits 1 second again; that time counts from when the
+  session started that reader, after a wait or for a new read interval. A
+  new read interval while the session waits starts no reader: the next one
+  reads at it. An `Ended` with any other number, or for a session that no
+  longer runs, comes from a reader that the session stopped, and is dropped.
+- **A reader that cannot start.** When the reader's thread cannot start, the
+  owner logs it and sends itself that reader's `Ended`, so the session
+  starts its next reader after the same wait.
 
 ### Reader thread
 
@@ -279,6 +322,8 @@ stateDiagram-v2
     Backoff --> [*]: Stop
 ```
 
+The thread can also panic in any state, which ends it.
+
 - **Finding.** `find_window` lists the processes and windows and takes the one
   `session_window` picks among the session's process's (`Job::watched`), as
   detection does: of its windows that fit best, the one the last capture
@@ -307,7 +352,8 @@ stateDiagram-v2
   (`crates/sources/src/screen/settle.rs`) waits for it to hold for `SETTLE`,
   250 ms, starting again at each other size. The wait runs on this thread's
   timer, so a window that stops drawing once it is dragged still settles.
-  The settled size is resolved once with `Placed::new`. When a value reads
+  The settled size is resolved once, as a `Placed`
+  (`crates/sources/src/screen/placed.rs`). When a value reads
   there, the capture ends with `Resized`, which carries where each value reads,
   and starts again at those regions, once for each settled size. When none
   does, the capture goes on and this thread says why each value is not read
@@ -338,18 +384,30 @@ stateDiagram-v2
   state changes for it.
 - Each problem, such as no window fitting yet, is sent once until a different
   problem or a working capture replaces it.
+- **Ending.** `Reader::start` runs the thread inside `workers::tell_end`, so
+  the last thing the thread sends is `Reading::Ended`, with its session and
+  its `ReaderNumber`, whether a `Stop` ended it or a panic. A panic drops the
+  capture, which stops it without waiting. The thread does not start itself
+  again: the owner starts the session's next reader after a wait, as
+  [Per-application run state](#per-application-run-state) describes, and a
+  reader that the session stopped has its `Ended` dropped there.
 
 #### Open problems
 
-- [#298](https://github.com/TheLunchTrae/appy-tappy/issues/298): a reader that
-  panics stops its application's readings without telling the owner, until
-  the session ends.
+- [#318](https://github.com/TheLunchTrae/appy-tappy/issues/318): a panic in
+  the capture's frame handler runs on the capture thread, so the reader keeps
+  waiting for frames and its values stop reading until it closes the
+  capture, which it does when the window changes, the read interval changes,
+  or the session stops.
 
 ### Frame handler
 
-`FrameReader::handle` runs once per frame and decides what each frame means.
-Its state is `placed` (the window size whose values it reads, and where
-each value reads at it, resolved once), `told` (the other size it last told
+`FrameReader::handle` runs once per frame and acts on what the frame means,
+which `Placed::meaning` decides for every reader of saved values, as
+[Window sizes](Screen-regions#window-sizes) describes: the window at the
+capture's size, at another size, or at the capture's size with a region
+outside it. Its state is `placed` (the window size whose values it reads,
+and where each value reads at it, resolved once), `told` (the other size it last told
 the reader frames show), `last` (each value's last reading), `problems`
 (the problems said for each value since it was last read, handed to the reader while frames show
 another size), `heard` (where the reader gives it back), `seen` (whether
@@ -375,8 +433,8 @@ stateDiagram-v2
   last reading.
 - A frame error is logged once until another problem or a good frame replaces
   it. A good frame starts the count again. A region that lies outside a window
-  of its own drawn size does not count, because a new capture would fail the
-  same way.
+  of the capture's own size does not count, because a new capture would fail
+  the same way.
 - The capture ends, as when the window closes, the graphics device is lost, or
   the frame pool cannot follow the window to a new size, with a
   `NotConnected` error.
@@ -407,6 +465,10 @@ stateDiagram-v2
   At a size the value was not drawn at, the problem says its region is
   scaled there and to fix the value at that size if the region is off,
   which makes it another problem than the same stage at a drawn size.
+- A region outside a window of the capture's own size keeps each value's
+  last reading and sends no `Unseen`, as any one failed frame does. A
+  `Placed` holds only regions that fit its size, so only a frame whose
+  content the capture could not place says so, and the next frame reads.
 - Each value's problems leave the window size out and are carried into the
   capture started for a new size, so the log says why once for each reason,
   not once for each size or each restart.
@@ -1200,15 +1262,21 @@ stateDiagram-v2
   again". Only a stop or another pick leaves it.
 - **WatchFailed** closes the capture and keeps the watch's error for the editor
   to show.
-- **Watching** at another window size waits for the size to settle, as the
-  runtime's reader does: frames show it, and no other, for `SETTLE`, 250 ms.
-  Until then the editor's poll answers that it waits for a reading. Each
-  frame and each poll checks the wait against `Host::now`, so a window that
-  stops drawing still settles at the next poll. Once the size settles, the
-  watch places the value there with `SavedValue::at`, once. When its region
-  there differs from the one copied, the capture starts again under the same
-  watch number, so the editor's poll goes on. A size at which the value does
-  not read keeps the capture and answers why with each poll.
+- **Watching** keeps `reads`, the window size its capture reads the value at
+  and where the value reads there, and each poll asks `FrameMeaning::of`
+  what the newest frame means, as the runtime's frame handler does. A frame at that
+  size is read. At another size the watch waits for the size to settle, as
+  the runtime's reader does: frames show it, and no other, for `SETTLE`,
+  250 ms. Until then the editor's poll answers that it waits for a reading.
+  Each frame and each poll checks the wait against `Host::now`, so a window
+  that stops drawing still settles at the next poll. Once the size settles,
+  the watch places the value there with `SavedValue::at`, once. When the
+  value reads there, `reads` is that size, and when its region there differs
+  from the one copied, the capture starts again under the same watch number,
+  so the editor's poll goes on. A size at which the value does not read
+  keeps the capture and `reads`, and is kept as `unread` until the value is
+  placed at another size: the poll answers why while frames show that size,
+  and reads again with the first frame that shows the capture's size.
 - The screenshot shortcut is on while the capture view shows, except while the
   user is choosing a new shortcut. Choosing ends with a new shortcut, Esc, a
   second click, or when focus leaves **Change shortcut**.
@@ -1217,13 +1285,29 @@ stateDiagram-v2
 
 The capture screen tries a trial on the live window (`useLiveCheck` in
 `apps/setup/src/lib/useLiveCheck.ts`): the check being set up, with
-`set_check`, or a saved value's edit, with `try_edit`, as
-[Value edit](#value-edit) describes. Either way the owner reads the window
-with what it took, so the two share this machine and its one guard. Its
-state is `state`, a `CheckState`; `read`, the reading or the problem shown;
+`set_check`, a reference being taught, with `set_characters`, or a saved
+value's edit, with `try_edit`, as [Value edit](#value-edit) describes. Each
+way the owner reads the window with what it took, a value in its saved
+form (`LiveCheck` in `owner/live.rs`), so they share this machine and its
+one guard. Each read asks `FrameMeaning::of` what the newest frame means,
+as the runtime's frame handler does, and the capture copies the whole
+window, so it goes on at every size. A frame at the size the value is placed
+at is read, or answers why the value is not read there. At another size
+nothing is read until the size settles, as for the runtime's reader: frames
+show it, and no other, for `SETTLE`, 250 ms, which each frame and each read
+checks, so a window that stops drawing still settles. The owner then places
+the value there with `SavedValue::at`, once. A value placed where it reads
+stays placed there when it does not read at the settled size, which the
+owner keeps as `unread`: a read answers why while frames show that size,
+and reads again with the first frame of the size the value is placed at.
+Settling at a size where the value reads places it there and forgets
+`unread`. Each new trial places its value at the newest frame's size at
+once, so an edit that the page tries again on a size change reads there
+without waiting for the size to settle.
+Its state is `state`, a `CheckState`; `read`, the reading or the problem shown;
 `preview`, what saving an edit would do; `tried`, the number of the newest
 trial; and `inForce`, the number of the trial the owner reads with, or none.
-Below, a check stands for either.
+Below, a check stands for any of the three.
 
 ```mermaid
 stateDiagram-v2
@@ -1251,8 +1335,12 @@ stateDiagram-v2
   until the first read with the new check answers, and a problem is cleared.
 - **Set.** The owner took the check, and its number is in force. The window
   is read every 120 ms with `read_value`, each read after the last answered.
-  An answer replaces what the box shows: a reading, or why the frame cannot
-  be read.
+  An answer replaces what the box shows: a reading, no reading while the
+  window's size settles, why the frame cannot be read, or that the value is
+  not read at the window's size now, such as
+  `Not read at 1280 × 720, the window's size now: …`. The check stays set
+  through that answer, an edit's included, so frames of a size the value is
+  read at answer a reading with no new trial.
 - **Failed** (`error`). The owner refused the check, such as a label its
   reference cannot learn, and the box says why. The owner keeps the check it
   had, and nothing is read until the check changes.
@@ -1395,8 +1483,15 @@ stateDiagram-v2
   one.
 - **Record more** needs the same region, ink, tolerance, and window size, and
   clears the problem. When any of them differs (`settingsDiffer`), **Use its
-  settings** shows and puts all of them back, with the region on a screenshot
-  of the recording's size.
+  settings** shows and puts the ink and the tolerance back
+  (`withRecordedInk`). A reference taught by itself read at a box, and the
+  [Reference boxes](#reference-boxes) machine keeps the ID of the box each
+  new recording starts at (`recorded`). **Use its settings**
+  puts that box back where the recording read, first in the list
+  ([Reference boxes](#reference-boxes)), on its own screenshot when that has
+  the recording's size or else on the newest that has (`recordedPlace`). A
+  reference taught for a value reads at the value's region, which the editor
+  cannot change, so there the boxes stay. It never sets the draft's `region`.
 - **Ended** is a stopped recording whose capture slot is **Ended**
   (`Recording::end`). Its problem says to change window, and **Record more**
   and a new **Record** are refused. Its readings stay for review, so a
@@ -1406,19 +1501,22 @@ stateDiagram-v2
   readings when the reference editor closes.
 - A value saves the window size of the screenshot its region was drawn on
   (`drawnOn` in the UI). A number value reads with one of the application's
-  references, and saving a reference teaches it from its labeled screenshots
-  and the recording. A save or a try whose labeled screenshots, recording, or
-  compared screenshot has another window size is refused, and the error names
+  references, and saving a reference teaches it from its boxes and the
+  recording. A save or a try with a box's screenshot, a recording, or a
+  compared screenshot of another window size is refused, and the error names
   which one (`check_spec::drawn_size`).
 
 ### Region drag
 
 The region surface (`apps/setup/src/components/RegionSurface.tsx`) draws,
 moves, and resizes the region on a screenshot, on the capture screen and on the
-click target screen. Its drag is a pure machine, `step` in
+click target screen. In the reference editor the region is the selected box,
+and the surface outlines the screenshot's other boxes beside it. Its drag is a pure machine, `step` in
 `apps/setup/src/lib/drag.ts`. The surface turns pointer events into the
 machine's events and carries out the effects it answers with: capture the
 pointer, free it, hand over a region, or hand over the snap tool's rough box.
+A region is handed over with how the drag made it, `made`: `drawn` anew, or
+`adjusted` by a move or a resize.
 Every point is in the screenshot's own pixels, so the zoom and the size of the
 window never reach the machine.
 
@@ -1442,6 +1540,11 @@ stateDiagram-v2
 - **Idle.** Only a press of the main button with the box or the snap tool
   starts a drag, and it captures the pointer. A click that picks a color or
   selects with the click tool never enters the machine.
+- **Other boxes.** A press with the box tool on another box, away from the
+  region and its corners, selects that box before the machine hears of the
+  press, and the surface gives the machine that box as the region. The press
+  therefore starts **Moving** that box, and a press away from every box
+  starts **Drawing**.
 - **Slop.** In every state, nothing changes until the pointer has traveled 3
   pixels of the view from the press. A click therefore draws, moves, and
   resizes nothing, so it leaves a region typed to the exact pixel as it is.
@@ -1464,8 +1567,13 @@ stateDiagram-v2
   on the screenshot the pointer is, and the drag follows as for a move.
 - **Release** carries where the pointer was let go, which the last move may
   not have reached. The drag follows to there, ends, frees the pointer, and
-  hands over what it made: the region, or the rough box. A drag that drew no
-  box, or left the region where it was, hands over nothing.
+  hands over what it made: the region, or the rough box. **Drawing** hands
+  its region over as `drawn`, and **Moving** and **Resizing** as `adjusted`.
+  The reference editor changes the selected box for an adjusted region and
+  adds a box, which it selects, for a drawn one (`useBoxes` in
+  `apps/setup/src/lib/useBoxes.ts`); every other surface takes either as the
+  region. A drag that drew no box, or left the region where it was, hands
+  over nothing.
 - **A move with the main button up** ends the drag the same way, but with the
   box as it last was. No release event follows a button that comes up while
   another is held, and where it came up is not known.
@@ -1488,6 +1596,168 @@ The zoom of the view (`apps/setup/src/components/ZoomView.tsx`) is one number
 kept beside the machine: 1 shows the whole screenshot. It goes back to 1 when
 the live view shows or a screenshot of another size does. It changes only the
 size the screenshot shows at, so a drag goes on through a zoom or a scroll.
+
+### Live draw
+
+While a value has no place yet, the capture screen's first step lays a region
+surface over the live window, so the user can drag where the value shows
+without taking a screenshot first. The press takes the screenshot the region
+goes on. `liveDraw` in `apps/setup/src/lib/liveDraw.ts` is the pure
+`(state, event)` transition, and `useLiveDraw` there holds the state, numbers
+the presses, and takes the screenshot.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Pressed: press, which starts taking a screenshot
+    Pressed --> Pressed: the drag draws a box
+    Pressed --> Pressed: release, while the screenshot is still being taken
+    Pressed --> Pressed: the screenshot arrives or fails, before the release, and shows once it has arrived
+    Pressed --> Idle: the release and the screenshot have both come, which places the region
+```
+
+- **Idle.** The live window plays. A press of the main button on the surface
+  moves to **Pressed** with a new press number and asks for a screenshot,
+  which is listed but not shown, so the live view stays under the drag.
+- **Pressed.** The live view holds still (`frozen`). The state keeps the box
+  the [region drag](#region-drag) hands over, in the pixels of the live
+  frame, whether the pointer was let go, and the screenshot: being taken,
+  arrived, or failed. A box that arrives after the release is ignored. A
+  second press changes nothing. `liveShown` says what the stage shows of it:
+  - A screenshot that arrives before the release shows in place of the frame
+    held still, once its pixels are there, and the drag goes on over it. A
+    failed one leaves the frame.
+  - From the release until the screenshot arrives, the box drawn stays
+    outlined, and the surface takes no new drag.
+  - A live frame asked for before the press can arrive after it. Its size is
+    not taken while the view holds still (`liveSizeAfter`), since the box is
+    measured in the size held.
+- **Placed.** Once the pointer is let go and the screenshot has arrived or
+  failed, in either order, the machine returns to **Idle** and emits what the
+  press placed: the screenshot and the box. The capture screen then shows the
+  screenshot and puts the box on it, scaled from the live frame's size to
+  the screenshot's (`scaleRect`).
+- **A click, or a drag that drew no box,** places the screenshot with no box.
+  The screenshot shows, and the user draws on it.
+- **Failures.** A screenshot that cannot be taken arrives as none. The
+  machine still returns to **Idle** on the release, nothing is placed, and
+  the screenshots' own error says why. A drag the region surface interrupts
+  hands over no box. The surface reports the pointer as let go when it is
+  released, when the browser cancels it, and when the surface loses its
+  capture. If none of those reaches the surface, the press stays under way
+  with the live view held, and the next release on the surface ends it.
+- **Stale guard.** A screenshot carries the number of the press that took
+  it. One that arrives for another press than the one under way is dropped,
+  and so is one that arrives once its press already has a screenshot.
+
+The surface shows only while the first step sets a new value's place, the
+live view shows, the value has no region, no recording runs, no review is
+open, and no color is being picked (`drawsLive` in
+`apps/setup/src/components/Capture.tsx`).
+
+### Value steps
+
+The capture screen sets a value up in steps, one field `step` of
+`CaptureSetup` (`apps/setup/src/lib/captureDraft.ts`): `where`, `how`, and
+`check`. `stepTabs` in `apps/setup/src/components/capture/Stepper.tsx` names
+them.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Where
+    Where --> How: Next, or the step's tab
+    How --> Check: Next, or the step's tab, for a number
+    How --> Where: Back, or the step's tab
+    Check --> How: Back, or the step's tab
+    Check --> Where: the step's tab
+```
+
+- **Where** (**Where to read**) names the value, picks its check, and sets
+  its place on one screenshot, by a [live draw](#live-draw) or on a
+  screenshot the user takes. The strip lists only that screenshot, and
+  entering the step shows it (`shownOnStep`), whichever screenshot a later
+  step showed. A new screenshot becomes the one the place is on: the region
+  moves onto it when it has the size the region is drawn at, and is cleared
+  when it has another (`onPicture` in `apps/setup/src/lib/check.ts`). While
+  either size is unknown, such as a screenshot whose pixels did not arrive,
+  the region stays as it is. This step records nothing.
+- **How** is **Characters** for a number that is not a fix: it picks the
+  reference, opens the reference editor, or records readings. For every
+  other value it is **How to read it**: the check's fields, the reading on
+  the live window, and the save.
+- **Check** (**Check and save**) exists for a number that is not a fix: the
+  reading on the live window and the save. A value of another kind whose
+  `step` is `check`, such as after its check changed, shows **How**
+  (`shownStep`).
+- A tab is ticked once its step has what it sets: a name and a region for
+  **Where**, and a reference for **Characters**. No step blocks the next;
+  the save button waits until the whole value can be saved.
+- While the reference editor is open, the tabs show **Characters** as the
+  current step and are disabled until the reference is saved or discarded.
+- A draft keeps `step`, so finishing a draft opens on the step it was saved
+  on.
+
+### Reference boxes
+
+A reference being taught learns from `Draft.boxes`
+(`apps/setup/src/lib/boxes.ts`): each box has an ID no other box of the draft
+has, the screenshot it is on, its region, and its text. `boxStep` there is the
+pure `(state, event)` transition over the boxes and the ID of the selected
+box, and `useBoxes` in `apps/setup/src/lib/useBoxes.ts` holds that ID and
+sends each event to the draft's boxes.
+
+```mermaid
+stateDiagram-v2
+    [*] --> NoneSelected
+    NoneSelected --> Selected: draw a box, press a box, or select one in the list
+    Selected --> Selected: select another box, or move, resize, or retype this one
+    Selected --> NoneSelected: delete the selected box
+    Selected --> NoneSelected: the reference editor opens or closes
+    NoneSelected --> Selected: Use its settings puts the reading box back
+    Selected --> Selected: Use its settings puts the reading box back
+```
+
+- **Selected.** The stage draws the selected box as the region surface's
+  region while the screenshot shown is the one the box is on, and the other
+  boxes there as outlines. Selecting a box in the list shows its screenshot.
+  **Find more like it** samples the selected box, and the matching pixels
+  preview counts the pixels in it.
+- **A drag** on the screenshot shown hands over a region as drawn or
+  adjusted ([Region drag](#region-drag)). A drawn one adds a box there and
+  selects it, and focus moves to its text in the list. An adjusted one
+  changes the selected box when that is on the screenshot shown, and no
+  other box.
+- **A selected box on another screenshot** than the one shown stays
+  selected, but the stage has no region: a drag there adds a new box, an
+  adjusted one too.
+- **A new box's ID** is one past the highest ID among the boxes the event is
+  applied to, so two events before a render each go on from the boxes the
+  last one left, and a deleted box's ID is not used again while a higher one
+  is in use.
+- **Delete** in a box's row, or the Delete key on the stage while the box is
+  selected there, removes it. Deleting the selected box selects none.
+- **A deleted box's ID** selects nothing (`boxOf`), so a selection that
+  outlives its box reads as **NoneSelected**.
+- A box with no text teaches nothing (`boxLabels`). Added
+  [found text](#found-text) becomes boxes with text.
+- The reference reads, and records, at the value's region when it is taught
+  for a value, or else at its first box (`readingOf` in
+  `apps/setup/src/lib/check.ts`), whose row the list marks **Reads here**.
+  Every box must be on a screenshot of that one's size; on a screenshot of
+  another size the stage refuses a new box and says which size they go on
+  (`boxBlocked`). While the editor is open, the stage shows the boxes and
+  not the value's region, and nothing in the editor changes the draft's
+  `region`.
+- **A new recording** of a reference taught by itself sends `recorded` with
+  the ID of the box it reads at. Deleting that box clears the ID, because a
+  box drawn later can take a deleted box's ID.
+- **Use its settings** after a [recording](#recording) of a reference taught
+  by itself sends `restore`: the recorded box moves back to where it read and
+  to the top of the list, and is selected. When that box was deleted, a new
+  box with no text takes its place, which reads there and teaches nothing,
+  and becomes the recorded box.
+- Opening and closing the reference editor drops the boxes (`toReference`,
+  `fromReference`); a draft of a reference keeps them.
 
 ### Recording looks
 
@@ -1619,8 +1889,9 @@ second (`try_edit`, through `useLiveCheck`). The same edit is tried again
 when the window's size changes, which the page asks the owner for twice a
 second (`window_size`), and after a save the owner refused. The owner makes
 the edited value its `check`, placed where the value reads at the newest
-frame's size, or clears `check` when the value is not read at that size or
-the edit cannot be tried, and answers what a save would do. An answer for an
+frame's size, and answers what a save would do. At a size the value is not
+read at, the check stays set and the answer says why. The owner clears
+`check` only when the edit cannot be tried. An answer for an
 edit that has changed since is dropped, as a late check's is.
 
 - **The edit cannot be built or read back.** The reading box says why, such
@@ -1721,45 +1992,96 @@ refuses an edit that names a reading area for a Color or a State check.
 The text reader (`apps/setup/src-tauri/src/recording/ocr.rs`) runs on its own thread. It
 loads its model on the first line it gets, then reads each recorded reading and
 each find of a search, and sends the text back with the recording's or the
-search's ID and the line's index (`ocr::Source`). It skips a queued job of a
-recording or search older than the newest of its kind. The owner drops text
+search's ID and the line's index (`ocr::Source`). It reads a find again when
+the user asks for a [reread](#found-text), as a new job of the same search.
+It skips a queued job of a recording or search older than the newest of its
+kind. The owner drops text
 for a recording or search that is gone. If the thread has stopped, the owner
 marks the reading or find as failed and asks the user to type it.
 
 ### Found text
 
-A search for text like a reference's first sample
+A search for text like the selected box of a reference
 (`apps/setup/src-tauri/src/owner/found.rs`) is `None` or a `Found` with its ID,
 the screenshot it searched, and each find's region, pixels, and text.
 
 ```mermaid
 stateDiagram-v2
     [*] --> None
-    None --> Found: Find more like it finds ink in the region
+    None --> Found: Find more like it finds ink in the box
     Found --> Found: Find more like it again replaces it, with a new ID
-    Found --> None: Find more like it fails, such as for a region with no ink
+    Found --> Found: Reread sends finds to the text reader again
+    Found --> None: Find more like it fails, such as for a box with no ink
     Found --> None: Add or Not these
     Found --> None: Change window, a window is picked, the editor closes, or the flow closes
+```
+
+Each find's text is a machine of its own:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: the find's ink goes to the text reader
+    [*] --> Failed: the find has no ink, or the text reader has stopped
+    Pending --> Read: the text reader answers for the search's ID
+    Pending --> Failed: the text reader answers that it could not read it
+    Read --> Pending: Reread names the find
+    Failed --> Pending: Reread names the find
+    Read --> Failed: Reread names the find, and it shows no ink in the color now
 ```
 
 - Each find starts `Pending` and turns `Read` or `Failed` when the text
   reader answers for the search's ID. The UI polls only while one is pending.
   Reads queued for a forgotten search still run; the owner drops their text,
   and a newer search's jobs make the reader skip the rest.
-- The UI keeps each find's box, its text, and whether the user typed it
-  (`useFound`) until a new search or a dismissal. Answers to a search the user
+- **Reread** (`reread_found`) names the search by its ID and the finds by
+  index. The owner cuts each named find's ink again from the pixels it kept,
+  with the characters' color and tolerance the draft has now, and sends it
+  to the text reader, so the find is `Pending` again. A find with no ink in
+  that color is `Failed`, and so is every find once the reader has stopped.
+  A find that is still `Pending` is left waiting, so one read at a time is
+  out for a find, and the reader's next answer for it is for its newest
+  read. A reread that names a search that was replaced or forgotten reads
+  nothing and answers nothing. A find named twice is read once. The reader
+  reads the same ink as the same text, so a reread changes a find's text
+  only after the color or the tolerance changed, and each find's view
+  carries the color and tolerance its ink was last cut with (`read_with`).
+- The UI keeps each find's tick, its text, and whether the user typed it
+  (`useFound`) until a new search or a dismissal; a reread keeps them. A find
+  starts unticked. It is listed when its text may show only characters the
+  reference needs, a lookalike digit counted as its digit (`fitsNeeds`), or
+  while it is being read or the user typed it. Answers to a search the user
   moved on from are ignored by the UI's turn and, for pictures, by the
-  search's ID. A kept find is flagged without asking the owner when it has no
-  text, or when the reader's guess has a letter while the reference has
-  learned none (`foundRows`), and otherwise when the reference cannot learn it after the
-  draft's own labels (`found_problems`). **Add** waits until no kept find is
+  search's ID. A reread also starts a new turn, so the search's state as it
+  was read before the reread does not put the finds back and end the wait for
+  their text.
+- A ticked find is flagged without asking the owner when it has no text, or
+  when the reader's guess has a letter while the reference has learned none
+  (`foundRows`), and otherwise when the reference cannot learn it after the
+  draft's own boxes (`found_problems`). **Add** waits until no ticked find is
   pending or flagged and the owner has answered for the current text.
-- **Add** appends the kept finds to the draft's `found` labels, each with its
-  own region, and forgets the search. A later search of the same screenshot
-  is given the added regions, and the finder leaves out runs that meet them
-  before it caps the list, so it offers the rest. **Remove found text** drops
-  the draft's found labels, and so does opening or closing the reference
-  editor, with its other labels (`toReference`, `fromReference`).
+- **Deselect flagged** unticks every flagged find (`withoutFlagged`), which
+  leaves **Add** the rest. It shows while a ticked find is flagged.
+- The UI offers **Reread** for the listed finds the reader could not read
+  and the flagged ones whose text is the reader's guess (`rereadOffer`). Text
+  the user typed is never read again. It reads again each find whose read
+  failed, since a failure can pass, and each guess last read with another
+  color or tolerance than the draft has now. When that leaves none, the
+  button stays, does nothing, and says to change the color or the
+  tolerance.
+- The screenshot outlines the finds the list holds (`listed`), each under
+  its number in the search, so a skipped find leaves a gap in the numbers.
+  A find ticked while it was being read is skipped like any other once its
+  text shows characters the reference does not need, and the note that
+  counts the skipped finds says so.
+- **Add** appends the ticked finds to the draft's boxes
+  ([Reference boxes](#reference-boxes)), each with its own region and text,
+  and forgets the search. A later search of the same screenshot is given the
+  regions of the boxes there, and the finder leaves out runs that meet them
+  before it caps the list, so it offers the rest.
+- **Failures.** A search that fails forgets the search before it and says
+  why. A reread that fails leaves the finds as they were and says why above
+  the list. A failed check of which finds the reference can learn flags
+  none, since the save learns the text again.
 
 ### Bar detection
 
@@ -1834,8 +2156,9 @@ move through the same states but have no window: the page's poll opens one,
 and leaving the page turns them all off. Each value's reading carries the
 value's ID, so the page matches a reading to its row by ID.
 
-At another window size, an entry reads nothing until the size settles for
-`SETTLE`, which the poll checks against `Host::now`, so a window that stops
+Each frame means to an entry what `Placed::meaning` says, as it does to the
+runtime's frame handler. At another window size, an entry reads nothing
+until the size settles for `SETTLE`, which the poll checks against `Host::now`, so a window that stops
 drawing still settles. Until then each value shows no reading. Once the size
 settles, the entry places its values there with `SavedValue::at`, once. When
 some value reads there, the capture starts again at their regions, and the

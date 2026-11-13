@@ -65,13 +65,13 @@ This page covers what the user guide leaves out.
   Removing one releases its pixels and leaves its index empty, so the indexes
   the draft holds stay right, and the strip numbers a screenshot by its index
   so its number never changes. The UI refuses to remove a screenshot the draft
-  uses: the one its region is drawn on, one a state is taken from, a labeled
-  one, and the value's own while the reference editor is open over it
-  (`lib/looks.ts`). A check that names a removed screenshot is refused like
+  uses: the one its region is drawn on, one a state is taken from, and one a
+  reference's box is on (`lib/looks.ts`), and one whose found text is
+  listed. A check that names a removed screenshot is refused like
   one that names a screenshot of another session. The draft keeps
   the screenshot its region was drawn on, and a value saves that screenshot's
   window size. The owner refuses a check or a save that cuts the region from
-  a labeled screenshot, a recording, or a compared screenshot of another
+  a screenshot a box is on, a recording, or a compared screenshot of another
   window size, and names which (`check_spec::drawn_size`). The screenshot
   shortcut is a global shortcut from `tauri-plugin-global-shortcut`; a letter,
   digit, or Space needs a modifier so the shortcut does not take that key from
@@ -104,12 +104,26 @@ This page covers what the user guide leaves out.
 - **Live reading.** `read_value` answers what the check being set up reads
   on the newest frame, or why that frame cannot be read, in the check's own
   words (`CheckError`), which the box under the check shows in place of a
-  reading. A reference being taught is read by the reader its labels teach
-  (`CheckSpec::Characters`), never by the text reader, and the runtime
-  builds the same reader from the saved file
-  (`check_spec/round_trip.rs`). The region is read where it was drawn,
-  whatever size the live window has, so a window resized since its
-  screenshot shows another spot there.
+  reading. The live check is the value the check would save
+  (`owner/live.rs`): `set_check` converts the page's description to its
+  saved form with `check_spec::to_saved` and reads it back with
+  `saved::build`, as a save does, so no second implementation of a check
+  exists for the two to disagree in. The owner then places the value at
+  the window size its frames settle at with `SavedValue::at`, as the
+  runtime does: the drawing made at that size, the first drawing scaled to
+  it while the application's window changes size often, or nothing, and
+  then the box says that the value is not read at that size and why.
+  [Live check](State-machines#live-check) says what a frame of another
+  size means meanwhile. A reference being
+  taught (`CharactersSpec`, `set_characters`) is never read by the text
+  reader: its labels become the reference's saved form, pictures included,
+  and `saved::reader` learns it as the runtime learns the saved file. It
+  reads as a number in its region, placed as a value of its application
+  is. A reference opened from a number is tried as that number will read
+  with it once both are saved (`ReferenceTrial`): whole when the number
+  is, at its side of the window, and with the characters its choice comes
+  to for the reference as taught (`charactersOnceTaught` in
+  `lib/check.ts`), which the save then gives the number.
 - **Leaving a flow.** Each flow reports what leaving it would lose
   (`lib/unsaved.ts`): nothing while what it shows has the same content as
   what it started with, unsaved work otherwise, or a save under way. A
@@ -269,8 +283,8 @@ This page covers what the user guide leaves out.
   the same place. A fix that stays keeps the reference it reads with: when a number value's
   reference changes, a fix that read with the old one names it, and a fix
   that named the new one names none, so a fix still names a reference only
-  when it differs from the value's. A fix has no `whole` of its own and
-  follows the value's. A value saved without a `pin` keeps none while the
+  when it differs from the value's. A fix has no `whole` and no
+  `characters` of its own and follows the value's. A value saved without a `pin` keeps none while the
   edit names the side guessed from its region, so an edit that changes
   nothing writes nothing. A value keeps its ID when renamed, and a new
   value named like a renamed one's old name gets that ID with a number.
@@ -476,10 +490,11 @@ conflict such as one shape typed as `l` in one reading and `1` in another is
 flagged on the reading that causes it. **Record more** goes on with the stopped
 recording only when the region, color, tolerance, and window size are the
 ones it was recorded with, and otherwise says so rather than start over. The
-UI then offers **Use its settings**, which puts the recording's region, color,
-and tolerance back on the draft. The region stays on the screenshot it was
-drawn on when that one has the recording's window size, and otherwise moves to
-the newest screenshot of that size. Kept readings are lost only on a discard,
+UI then offers **Use its settings**, which puts the recording's color and
+tolerance back on the draft. A reference taught by itself reads at its first
+box, so its recorded box also goes back where the recording read
+([Recording](State-machines#recording)); the value's region is never
+changed from the reference editor. Kept readings are lost only on a discard,
 on **Change window**, or when the flow is left; a closed window keeps them
 for review. **Back** and Escape leave
 review without keeping, and review's edits stay for the next one.
@@ -487,7 +502,8 @@ review without keeping, and review's edits stay for the next one.
 ### Finding more like it
 
 [Find more like it](References#find-more-like-it) searches the screenshot
-the user labels for more text like the region shows (`recording/find.rs`). It
+the selected box is on for more text like the box shows
+(`recording/find.rs`). It
 marks each pixel as ink with the reference's color and tolerance, as
 `DigitReader` does, and takes the band of inked rows with the most ink in the
 region, as the reader segments it. It joins touching ink, corners included,
@@ -512,11 +528,19 @@ forgets it; reads already
 queued for a forgotten search still run, and their text is dropped. Pictures
 of finds are asked for by the search's number, so an answer for a replaced
 search is empty. The UI lists
-the finds, polls while text is still being read, and asks which kept finds the
-reference cannot learn (`found_problems`), learning them after the draft's own
-labels the way review learns recorded readings. Added finds become labels with
-a `region` of their own on their screenshot, which the reference cuts instead
-of the spec's region, so they save as samples like any labeled screenshot.
+the finds that may show the characters the reference needs (`fitsNeeds` in
+`lib/found.ts`), polls while text is still being read, and asks which kept
+finds the reference cannot learn (`found_problems`), learning them after the
+draft's own boxes the way review learns recorded readings. **Reread**
+(`reread_found`) cuts the named finds' ink again from the pixels the search
+kept, with the color and tolerance the draft has now, and sends it to the
+text reader; the reader is deterministic, so only a changed color or
+tolerance changes what it reads. Each find's view carries the color and
+tolerance it was last read with, and the UI reads a find again only when
+the draft's differ or its read failed (`rereadOffer`). Added finds become boxes of the draft
+(`lib/boxes.ts`), each a label with a `region` of its own on its screenshot,
+which the reference cuts instead of the spec's region, so they save as
+samples like any box the user drew.
 
 ### Recording looks
 
@@ -768,6 +792,16 @@ check may have it, and it changes nothing the value reads. Each of its `fixes` h
 region; a state check's fix lists `images`, a picture for each state in the
 check's order, and a number check's fix may name its own `reference`.
 
+A number check's `characters` is the characters the value reads of its
+reference, such as `"0123456789%"`, and is left out when it reads every
+character the reference knows. Whitespace in it does not count, and neither
+does a character the reference has yet to learn. A check that names
+characters names at least one, or the file does not load; a value whose
+reference, or whose fix's reference, knows none of them is not read. The
+setup app writes each character once, the digits first, then the rest by
+code point. Its live check reads with the same glyphs, since `saved::build` chooses
+them for both.
+
 A reference's `expects` is the characters the user says it needs to know,
 and is left out when the user chose none. Only the setup app reads it, to
 show which characters a reference has yet to learn, so no rule covers it and
@@ -854,11 +888,11 @@ format was saved by another version and can only be deleted.
 
 What each kind keeps in `state`:
 
-| Kind                     | What it keeps                                                                                                                                                                                                                                                                                                                                                                                | What it does not keep                                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Automation               | `AutomationSetup` (`lib/flow.ts`): the editor's whole draft, with each click's application, button, way of clicking, focus choice, and target, and the application chosen for the condition                                                                                                                                                                                                  | A value or application flow the editor had opened, and what such a flow would hand back                                                |
-| Application              | `AppSetup` (`lib/matching.ts`): the name, how the window is found, and how often it changes size                                                                                                                                                                                                                                                                                             | The window picked in the list                                                                                                          |
-| Value, fix, or reference | `CaptureSetup` (`lib/captureDraft.ts`): the name, the step, whether the content may move, the check's whole draft (region, the screenshot it is drawn on, **Stays at**, tolerances, colors, states and their selections, labels, added found text, the reference and **Whole number only**), the reference being edited with the characters it needs, and which screenshots a recording kept | A recording that runs or waits for review, the readings kept from one, an open **Find more like it** list, and the zoom of the picture |
+| Kind                     | What it keeps                                                                                                                                                                                                                                                                                                                                                                                                         | What it does not keep                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Automation               | `AutomationSetup` (`lib/flow.ts`): the editor's whole draft, with each click's application, button, way of clicking, focus choice, and target, and the application chosen for the condition                                                                                                                                                                                                                           | A value or application flow the editor had opened, and what such a flow would hand back                                                |
+| Application              | `AppSetup` (`lib/matching.ts`): the name, how the window is found, and how often it changes size                                                                                                                                                                                                                                                                                                                      | The window picked in the list                                                                                                          |
+| Value, fix, or reference | `CaptureSetup` (`lib/captureDraft.ts`): the name, the step, whether the content may move, the check's whole draft (region, the screenshot it is drawn on, **Stays at**, tolerances, colors, states and their selections, labels, added found text, the reference, the characters it reads and **Whole number only**), the reference being edited with the characters it needs, and which screenshots a recording kept | A recording that runs or waits for review, the readings kept from one, an open **Find more like it** list, and the zoom of the picture |
 
 Screenshots follow one rule, however they were kept: every screenshot the
 capture holds when the draft is saved goes into the draft, those a
