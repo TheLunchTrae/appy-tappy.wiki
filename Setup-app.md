@@ -54,7 +54,17 @@ This page covers what the user guide leaves out.
   list the transitions.
 - **Application editor.** A new application's match starts from the picked
   window's title, class, and executable and requires only the executable, with
-  no fallback. An application that an automation uses cannot be removed.
+  no fallback. An application that an automation uses cannot be removed. The
+  editor asks the anti-cheat question with the Applications page's menu and
+  its **None** question (`components/AntiCheatMenu.tsx`), and sends a class
+  in `AppSpec` only when one was picked there, as an `AntiCheatPick` with the
+  class it was picked over: otherwise `antiCheat` is `null` and the save
+  keeps the saved class. A draft's pick made over a class that is no longer
+  saved is dropped when the editor resumes it (`resumedPick` in
+  `lib/antiCheat.ts`), so it shows the class saved now and asks again before
+  **None**. `applications::apply` refuses a pick whose class it was made over
+  is not the saved one, so a pick never replaces a class set on the
+  Applications page unseen.
 - **Screenshots.** The owner thread keeps the session's screenshots, taken or
   [recorded](#recording-looks), in memory until the user removes them or
   their capture stops: on **Change window**, when another window is picked, or
@@ -290,8 +300,17 @@ This page covers what the user guide leaves out.
   when it differs from the value's. A fix has no `whole` and no
   `characters` of its own and follows the value's. A value saved without a `pin` keeps none while the
   edit names the side guessed from its region, so an edit that changes
-  nothing writes nothing. A value keeps its ID when renamed, and a new
-  value named like a renamed one's old name gets that ID with a number.
+  nothing writes nothing. Two values of an application cannot share a
+  name: `AppFile::check` refuses a file in which two values, or two
+  references, have names that match with spaces at either end trimmed and
+  ASCII letters' case ignored, as automations and applications compare
+  theirs. Such a file loads neither in the runtime nor in the setup app, and
+  importing it is refused. Saving refuses the name first and quotes the
+  value that has it. The ID never decides: a
+  value keeps its ID when renamed, and a new value whose name makes a taken
+  ID, such as a renamed one's old name, a name with no ASCII letter, or one
+  that differs from another only past the ID's length, gets that ID with a
+  number.
 - **References.** A number value names a reference of its own application
   by ID, and saving refuses one of another application. The reference editor
   sends the characters it teaches as a `characters` check, which names the
@@ -300,8 +319,8 @@ This page covers what the user guide leaves out.
   `set_characters` learns the characters once and reads the number back with
   the reader it learned (`Readers::learned`), not one learned again from the
   same pictures. A
-  reference belongs to a saved application. It keeps its ID when renamed, and
-  a new one named like a renamed one's old name gets that ID with a number.
+  reference belongs to a saved application. Its name and ID follow the
+  rules a value's do, so it keeps its ID when renamed.
   One that a value reads with cannot be deleted.
 - **Expected characters.** A reference may list the characters the user says
   it needs, as [Choose what it needs](References#choose-what-it-needs)
@@ -1009,7 +1028,7 @@ deleted on its own; the next save writes the new IDs. Saving a value reads it
 back with `saved::build`, from its new pictures and those already saved, as the
 runtime will, and refuses it if the runtime could not read it. A new
 application's anti-cheat class starts as `unknown`, which blocks key press
-actions until the user sets it
+and click actions until the user sets it
 ([#11](https://github.com/TheLunchTrae/appy-tappy/issues/11)).
 
 ## Sharing
@@ -1324,7 +1343,8 @@ The [Debug page](Debug-page) shows only while `showDebug` in
 `settings.json` is true; the runtime ignores that setting. Its commands live in
 `owner/debug.rs` and its file readers in `src-tauri/src/debug/`:
 
-- `debug_overview` asks `InstanceGuard::is_held` whether the runtime runs, and
+- `debug_overview` asks the running processes whether the runtime runs,
+  through `Owner::runtime_runs`, as the main pages' `runtime_runs` does, and
   summarizes the newest `trace-*.csv` in the trace folder. `TraceTail` keeps
   its place in that file, so each poll reads only the rows added since the last
   one, and starts over when a newer file appears or the file shrinks. A header
@@ -1459,6 +1479,21 @@ kind (`howFields` in `Capture.tsx`). What a kind does about content that
 moves is a switch over the same kinds that must cover each
 (`lib/moving.ts`). A kind the Rust side adds does not compile until it has
 all three.
+
+What the page knows of each kind of action is one entry of `ACTION_KINDS` in
+`apps/setup/src/lib/actions.ts`: its choices in the action menu, what a row
+of a saved one holds, how a row builds it, and how a saved one reads on the
+Automations page. The table's keys are the generated `ActionDef` kinds, and
+so are those of the automation editor's fields for each kind (`fields` in
+`AutomationEditor.tsx`). The page takes the two facts of `ACTIONS` from the
+generated table and does not restate them. A kind that `ACTIONS` says sends
+input must say in its entry what anti-cheat blocks, in the words of
+`lib/antiCheat.ts`, which holds the policy and the menu's names for the
+classes. `UNDO_WORDS` holds a clause for each key of `ACTIONS.undoable`: what
+undo puts back, or why it cannot. A kind the Rust side adds does not compile
+until it has an entry, fields, and a clause, and a row of a saved action is a
+new row of its kind with what the action says, so both start from the same
+defaults.
 
 The page reads a typed path, link, key press, screenshot shortcut, or app name
 itself, so the user sees what to fix as they type, and places a click's spot

@@ -9,7 +9,9 @@ watch the same value.
 The **Automations** page lists each automation with a switch that turns it on
 or off, its condition, its actions, and the application that must be running
 for it to run. If an automation can no longer run, the reason shows under its
-name.
+name. A warning at the top says when
+[AppyTappy's background part isn't running](#when-appytappys-background-part-isnt-running),
+since then no automation runs.
 
 ## Make an automation
 
@@ -127,9 +129,10 @@ AppyTappy presses keys only into the application the automation watches, and
 only while that application's window is in front. If another window is in
 front, it presses nothing.
 
-Key presses work only for an application whose anti-cheat is set to **None**
-on the Applications page. Every application starts at **Not set**, so set it
-first. [Anti-cheat](Applications#anti-cheat) explains why.
+Key presses work only for an application whose anti-cheat is set to **None**,
+on the Applications page or when you add or edit the application. Every
+application starts at **Not set**, so set it first.
+[Anti-cheat](Applications#anti-cheat) explains why.
 
 Windows does not let AppyTappy press keys into a program that runs as
 administrator, and it gives no sign that it dropped them.
@@ -259,9 +262,10 @@ it notes why in [its log](Troubleshooting#appytappys-log). For each click
 sent to the window, the log says that it was sent.
 
 Clicks work only when both the watched application and the one clicked in
-have anti-cheat set to **None** on the Applications page, because anti-cheat
-can see clicks that AppyTappy makes, whichever way they are sent. A click
-cannot be undone, so turn undo off for an automation that clicks.
+have anti-cheat set to **None**, on the Applications page or when you add or
+edit them ([Anti-cheat](Applications#anti-cheat)), because anti-cheat can
+see clicks that AppyTappy makes, whichever way they are sent. A click
+cannot be undone, so an automation that only clicks needs undo turned off.
 
 Windows does not let AppyTappy click in a program that runs as administrator.
 With **Move the cursor**, it gives no sign that it dropped the click. With
@@ -276,8 +280,8 @@ things back when the condition stops being true:
 - Each volume goes back to what it was.
 
 A skipped track cannot be unskipped, pressed keys cannot be unpressed, what
-opened stays open, and a played sound cannot be unplayed, so an automation
-needs a pause, a play, or a volume action to undo. With undo on,
+opened stays open, a played sound cannot be unplayed, and a click cannot be
+undone, so an automation needs a pause, a play, or a volume action to undo. With undo on,
 AppyTappy also puts things back when the application closes, when you turn
 automations off from the [tray icon](The-tray-icon), and when AppyTappy
 quits. It quits when you sign out or shut down too, and asks Windows to wait
@@ -299,3 +303,21 @@ ends, it runs then.
 ## Delete an automation
 
 Select **Delete**, then **Delete automation** to confirm.
+
+## When AppyTappy's background part isn't running
+
+AppyTappy's background part runs every automation, whether AppyTappy Setup is
+open or not. While it isn't running, such as after you select **Quit** in the
+[tray menu](The-tray-icon#the-menu) or when it couldn't start, the
+Automations page and the automation editor show a warning at the top that no
+automation runs, and how to start it again:
+
+- It starts each time you sign in to Windows while
+  **Start AppyTappy when I sign in to Windows** is on in
+  [Settings](Settings#general).
+- To start it now, open `appytappy-runtime.exe` in the folder AppyTappy is
+  installed in, `%LOCALAPPDATA%\AppyTappy` unless you picked another folder.
+
+The warning goes away within a few seconds of the background part starting.
+Your automations are saved either way, and the background part runs them once
+it starts.
