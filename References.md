@@ -1,16 +1,16 @@
 
-A reference is how AppyTappy knows an application's characters: their color,
-and the shape of each digit and sign. A [Number](Values#checks) value reads
+A reference is how AppyTappy knows an application's characters: the shape
+of each digit and sign, in any colors. A [Number](Values#checks) value reads
 its region with one of its application's references, so several values in the
 same font share one reference, and teaching it a new digit teaches all of
 them. A reference can know a whole font, and each value says which of its
-characters it reads, as
-[Characters a number reads](Values#characters-a-number-reads) describes.
+characters it needs, as
+[Characters a number needs](Values#characters-a-number-needs) describes.
 
 The **References** page lists each application's references, with the
-characters each knows and the values that read with it. A reference that has
-yet to learn characters it needs lists them after **Missing**, and so does
-the list of references you pick from for a Number value.
+characters each knows and the values that read with it. The list of
+references you pick from for a Number value also shows, after **Missing**,
+the characters that value needs and the reference has yet to learn.
 
 A reference reads its characters at any size, so a number drawn larger than
 the ones it learned from still reads.
@@ -27,27 +27,16 @@ select **Capture this window**, as the first step of
 1. **Name it,** such as `Percent font`, with a name no other reference of
    the application has. Capitals of the letters A to Z don't count:
    `Percent font` and `percent font` are one name.
-2. **Pick the color.** Next to **Characters' color**, select **Pick**, then
-   click the characters on a screenshot. **Tolerance** says how far a pixel's
-   color may be from it and still count: drag the slider or type a number.
-   Turn on **Show matching pixels** to tint every pixel on the screenshot
-   that counts as part of the characters, and watch the tint as you drag
-   **Tolerance**. Raise it until the characters are tinted whole, and lower it
-   if the background around them is tinted too. Under the switch, AppyTappy
-   counts the tinted pixels in the region and on the rest of the screenshot.
-   The tint is only a guide, as
-   [Show matching pixels](Values#show-matching-pixels) describes.
-3. **Choose the characters it needs.** Under **Characters it needs**, turn on
-   what the numbers can show. A new reference starts with **Digits** on.
-   [Choose what it needs](#choose-what-it-needs) describes the choices.
-4. **Teach it the characters.** On a screenshot, drag to draw a box tightly
+2. **Teach it the characters.** On a screenshot, drag to draw a box tightly
    around some characters, then type what the box shows, such as `87%`, in
    its row under **Boxes**. AppyTappy learns the shape of each character from
-   what you type. [Boxes](#boxes) describes the boxes. Draw boxes until
-   **Characters still missing** says it knows every character it needs,
+   what you type. [Boxes](#boxes) describes the boxes. Draw more boxes,
    [find more like it](#find-more-like-it) on the same screenshot, or
-   [record readings](#record-readings) to collect them as they show.
-5. **Save.** Select **Save reference**. A reference with characters still
+   [record readings](#record-readings) to collect characters as they show.
+   While you teach a reference for a value,
+   [**Characters still missing**](#what-it-has-learned) says what the value
+   needs that is left to teach.
+3. **Save.** Select **Save reference**. A reference with characters still
    missing saves too: the editor says so next to the button, and you can
    teach them later. When some of its characters are AppyTappy's guesses
    that nobody has confirmed, **Not confirmed yet** above the button
@@ -62,14 +51,21 @@ instead, in the words
 explains. That box is the reference's own reading of the region you drew, at the
 window's size now, as [Window size](Values#window-size) describes for a
 value. A reference you make or edit from a number reads here as that number
-will: only the characters the number reads, and without the digits after
+will: only the characters the number needs, and without the digits after
 the decimal point when the number ignores them. The automation reads with
 the same reference, where its value's region is at the window's size.
 
 To teach a saved reference more, select **Edit** next to it on the References
-page, or **Edit** while you pick it for a value. What it learned before stays;
-new boxes and readings add to it. Changing its color or tolerance changes how
-every value that reads with it reads, and the editor names them.
+page, or **Edit** while you pick it for a value. From the References page the
+editor opens at once and finds the application's window itself.
+[While the application isn't open](Values#while-the-application-isnt-open),
+you can still rename the reference, change the tolerance of its
+[text color](#text-color), and save: its samples stay as
+they are. Teaching it more needs a box on a screenshot, so screenshots and
+recording wait for the window. What it learned before stays; new boxes and
+readings add to it. Changing it, such as giving it a
+[text color](#text-color), changes how every value that reads with it reads,
+and the editor names them.
 
 ## Boxes
 
@@ -105,68 +101,59 @@ While you teach a reference for a value, the screenshots show the boxes, not
 the value's region. The region is as you drew it when you go back to the
 value.
 
-## Choose what it needs
+## What it has learned
 
-**Characters it needs** is your list of what to teach, so you do not have to
-work out which characters are still to come. Turn on what the numbers this
-reference reads can show:
+**Characters it knows** shows every character the reference learned, and
+keeps up as you type what boxes show, add found text, keep recorded
+readings, or correct them.
 
-- **Digits** is `0` to `9`.
-- **Decimal point**, **Comma**, **Percent**, **Minus**, **Plus**, and
-  **Colon** are each one sign. Turn on the ones the application draws. For
-  how a number reads around a `:` or `/`, see [Checks](Values#checks).
-- **Uppercase** and **Lowercase** are the English letters `A` to `Z` and `a`
-  to `z`, each case on its own, and **Question mark** and
-  **Exclamation mark** are the punctuation that goes with them. Only
-  [Number](Values#checks) values read with a reference, and AppyTappy has
-  no check that reads text. Turn letters on only when a number's region shows
-  them with the number, such as the `Lv` in `Lv.5`.
-- **Other characters** takes anything else: type each character the region
-  shows, such as `/` or `°`. Delete a character there to stop needing it.
-  Spaces do not count. A list with more characters than a reference can
-  need turns **Save reference** off until you remove some, and the editor
-  says so.
-
-A choice that holds only some of its characters, such as **Digits** with `0`
-to `5`, shows as partly on with how many it holds, and its characters show
-in **Other characters**, where you can remove each. Select the choice to turn
-all of it on, and again to turn all of it off.
-
-The editor compares the list with what the reference learned, and keeps up as
-you type what boxes show, add found text, keep recorded readings, or correct
-them:
+While you teach a reference for a value, the editor also shows
+**Characters the value needs**, the value's
+[**Characters it needs**](Values#characters-a-number-needs), and compares
+them with what the reference learned. You can change them there too: the
+value takes the change when you save the reference, and **Discard** leaves
+the value's list as it was. A [fix](Values#fix-a-value-at-one-size)
+needs the characters its value does, so its reference's editor shows the
+list without the choices; edit the value to change it.
 
 - **Characters still missing** shows each needed character it has yet to
   learn, outlined. This is what is left to teach. Once it has them all, it
   says so.
 - **Characters it knows** shows the needed characters it learned. Characters
-  it learned that are not on the list show below them. They are fine to keep:
-  the list says what you need, not what is allowed.
+  it learned that the value does not need show below them. They are fine to
+  keep: another value in the same font can need them.
 
-The list only guides you. AppyTappy learns a character from a box, found
-text you add, or a kept reading, never because it is on the list, and a
-number reads the same way whatever you turn on. [Checks](Values#checks) says how a number reads its
-`.` and `,`.
-
-A reference saved without a list shows every character it knows under
-**Characters it knows**, and nothing as missing. **Edit** it and turn on what
-it needs to see what is left to teach.
+AppyTappy learns a character from a box, found text you add, or a kept
+reading, never because a value needs it. A reference you make or edit from
+the References page is taught for no value, so nothing shows as missing
+there, and neither does it when the value needs no characters.
 
 ## Find more like it
 
 A screen often shows more numbers in the same font than the one you drew a
-box around, such as a stats panel. Pick the **Characters' color**, select a
-box, and then select **Find more like it**. AppyTappy looks on the box's
-screenshot for other text in that color and as tall as the text in the box,
-away from the boxes that are there already, and reads each as text.
+box around, such as a stats panel. Select a box, and then select
+**Find more like it**. AppyTappy looks on the box's screenshot for other
+text that stands out as the text in the box does, at any size, away from
+the boxes that are there already, and reads each as text. It finds text on
+the same background as the box's; text on a panel of another color needs a
+box of its own first.
 
-The list holds only the finds that may show the characters the reference
-[needs](#choose-what-it-needs). A letter that is often read in place of a
-digit counts as that digit, so a reference that needs digits still lists a
+Text as tall as the text in the box comes first in the list, then text of
+other sizes, starting with the size nearest the box's. A find of another
+size says how tall its characters are, such as **Text 28 px tall**. Add
+those too when a value shows that size: a reference reads a size best once
+it has learned from it.
+
+While you teach a reference for a value, the list holds only the finds that
+may show the characters the value
+[needs](Values#characters-a-number-needs). A letter that is often read in
+place of a digit counts as that digit, so a value that needs digits still
+lists a
 find read as `12O5`, whose `O` may be a `0`. The list says how many finds it
 skipped. A find you ticked before its text was read is skipped the same way
 once the text shows other characters, so it leaves the list and is not
-added. A reference with no list of what it needs lists every find.
+added. A reference taught for no value, or for one that needs no
+characters, lists every find.
 
 1. **Tick the ones to add.** Each find in the list shows outlined on the
    screenshot under the same number, with the text AppyTappy read. A skipped
@@ -179,13 +166,13 @@ added. A reference with no list of what it needs lists every find.
    two different characters. Type what it shows, or leave it out.
    **Deselect flagged**, which shows while a ticked find is flagged, clears
    the tick of every flagged find at once, so you can add the rest.
-3. **Reread, if the color was off.** **Reread** shows while AppyTappy could
+3. **Reread, if the text color was off.** **Reread** shows while AppyTappy could
    not read a find, or while a flagged find still has the text AppyTappy read.
-   It reads those finds again with the **Characters' color** and
+   It reads those finds again with the [text color](#text-color) and its
    **Tolerance** as they are set now, and keeps your ticks and the text you
-   typed. The same color and tolerance read the same text, so **Reread**
-   waits, and says so, until you change one of them, such as a tolerance
-   that left parts of the characters out. A find AppyTappy could not read at
+   typed. The same two read the same text, so **Reread** waits, and says so,
+   until you change one of them, such as a tolerance that left parts of the
+   characters out. A find AppyTappy could not read at
    all is read again whenever you select **Reread**.
 4. **Add them.** Select the button that says how many you add, such as
    **Add 3 to the reference**. Each becomes a [box](#boxes), which you can
@@ -194,11 +181,11 @@ added. A reference with no list of what it needs lists every find.
    teach, and they still count under **Characters still missing**.
    **Not these** closes the list without adding any.
 
-Draw the box tightly around the text first, since the finds' characters must
-be about as tall as the text in it; a comma or a mark below them does not
-count. Text of another size is skipped, and the list says how much. To find
-that text, select a box around some text of that size, or draw one, and then
-select **Find more like it**. One search
+Draw the box tightly around the text first, since the list starts with the
+finds whose characters are about as tall as the text in it; a comma or a
+mark below them does not count. Text with characters under 8 pixels tall is
+found only when the text in the box is that small too, and anything taller
+than a quarter of the screenshot is not taken for text. One search
 lists at most 12 finds; add those, then select **Find more like it** again, and
 it lists the rest, leaving out what you added.
 
@@ -215,8 +202,8 @@ so one answer also fixes a box you drew by hand.
    large, and every place that shows it, with the character outlined. When
    the text has it drawn more than one way, each way has its own tile. If
    they are all that character, select **Yes, it is 7**, or
-   **Yes, they are all 7**. The characters the reference
-   [needs](#choose-what-it-needs) come first.
+   **Yes, they are all 7**. The characters the value
+   [needs](Values#characters-a-number-needs) come first.
 2. **Fix one that is something else.** Type the right character in
    **It is** under its tile and press Enter. Every place that shows it gets
    that character, and the tile moves to that character's step.
@@ -285,6 +272,24 @@ character it shows joins the steps: go **Back** to them, or select
 **Check characters** again. The same holds for a find or a reading that
 first shows while the check is open.
 
+### Check again after you find or record more
+
+AppyTappy keeps your answers until you save or discard the reference. When
+you select **Check characters** again, after **Find more like it** or a
+recording has added text, the check asks only about the characters you have
+not answered for yet. The new finds and readings get the answers you gave
+already: a character AppyTappy misread again has the character you gave it,
+and a find whose characters you all answered for is ticked. When nothing is
+left to ask, the check says **Nothing new to check**.
+
+A character is asked about again when you skipped its step, or when a text
+you typed since gives it another character than your answer.
+
+The last screen says how many characters were not asked about again.
+**Check all again** there goes through every character once more, with your
+answers in place, so that you can change one or take back
+**Not a character**, which keeps the places it left out again.
+
 ### Check before you save
 
 **Not confirmed yet** shows above **Save reference** while the reference
@@ -313,8 +318,8 @@ AppyTappy says so when the two differ:
   for each of its marks that has blank space on both sides. Some percent
   signs are three such marks: a ring, a slash, and a ring. Type a character
   for each mark, such as `87o/o`; the number still reads as 87. Anything else
-  in the characters' color counts too, so draw the box around the number
-  alone.
+  that stands out from the background counts too, such as an icon or a
+  frame's edge, so draw the box around the number alone.
 
 A reference knows a character as it looked beside the others in its box.
 A sign that reaches above or below the digits, such as the `,` in `1,234`,
@@ -325,6 +330,53 @@ without it too.
 Small text takes more boxes. Where the characters are less than about 16
 pixels tall, draw boxes around several readings of each character, or
 [record](#record-readings) them.
+
+## Text color
+
+AppyTappy finds a reference's characters by how they stand out from the
+background behind them, so text in several colors reads as one: a gradient,
+an outline, a number that turns red when it is low. It takes the background
+from the pixels just around each box and region, and chooses how far a pixel must be
+from it to count from the boxes you type and the readings you keep, so there
+is nothing to set.
+
+That needs a background that is nearly one color around the number. Where a
+scene shows through behind the text, or the panel behind it has a pattern,
+the reference can't tell the characters from what is behind them, and its
+boxes show more characters than you typed. Give it a text color instead:
+
+1. Open **Text color (optional)** at the bottom of the reference editor.
+2. Next to **Text color**, select **Pick**, then click inside a character on
+   a screenshot, not on its edge.
+3. **Tolerance** says how far a pixel's color may be from the text color and
+   still count: drag the slider or type a number. Raise it until the
+   characters are whole, and lower it if the background counts too.
+
+Only pixels near the text color count as characters then, whatever is behind
+them, so the text has to be drawn in one color. **Remove text color** goes
+back to finding the characters by contrast. A box that was drawn while the
+reference had a text color needs a little room around its text for that. If
+the reference then can't learn a box, draw it again. A saved picture whose
+text touches its edge can't be learned by contrast either, and has no box to
+draw again: put the text color back, or teach the reference afresh from new
+boxes or readings.
+
+An outline usually reads by contrast, but a thick one around bold text
+can't. When AppyTappy finds the characters by contrast, the outline counts as
+part of each character, so the strokes are thicker, the holes in `0`, `6`,
+`8`, and `9` are small, and the reference can read one of them as another,
+such as `0` as `8`. Give such text a text color: pick the color inside a
+character, not on its outline, so that only the inside counts and the
+reference tells the digits apart. Without a text color, draw each box and the
+value's region around the whole character, outline included. A box that cuts
+through the outline leaves part of the character out.
+
+With or without a text color, turn on **Show matching pixels** to tint every
+pixel on the screenshot that counts as part of the characters. Without a
+text color, select a box first: the tint shows what stands out from that
+box's background. Under the switch, AppyTappy counts the tinted pixels in
+the box and on the rest of the screenshot. The tint is only a guide, as
+[Show matching pixels](Values#show-matching-pixels) describes.
 
 ## Record readings
 
@@ -356,17 +408,17 @@ offer one. If a character stays under **Still missing**, or its only reading
 cannot be typed, take a screenshot that shows the character without the
 stray shape and draw a box around it instead.
 
-1. **Start recording.** Draw a box around the characters and pick the
-   **Characters' color** first. Under **Record readings**, choose where to
+1. **Start recording.** Draw a box around the characters first. Under **Record readings**, choose where to
    **Look in**: **This place**, or **The whole window**, which
    [Record the whole window](#record-the-whole-window) describes. Then
    select **Start recording**. The region turns red while it records.
 2. **Use the application.** Go on in it until the region has shown the
    characters you need. AppyTappy reads each kept reading's text for you, and
    **Recording** says what that gives so far:
-   - **Still missing** shows each character the reference needs that nothing
-     has shown yet. Make the application show these. It shows when you
-     [chose what the reference needs](#choose-what-it-needs).
+   - **Still missing** shows each character the value needs that nothing
+     has shown yet. Make the application show these. It shows while you
+     teach the reference for a value that
+     [needs characters](Values#characters-a-number-needs).
    - **Found, not checked yet** shows the characters AppyTappy read in the
      kept readings. They are its guess until you check their readings in
      review: type in a reading's text, set its **Keep**, or select
@@ -377,8 +429,8 @@ stray shape and draw a box around it instead.
    - **Without text** counts the shapes that no reading's text names, such as
      while a reading is still being read.
 
-   The newest kept readings show below. Moments when the region shows none of
-   the characters' color, such as while a menu covers it, are skipped.
+   The newest kept readings show below. Moments when the region shows no
+   characters, such as while a menu covers it, are skipped.
    Recording goes on until you stop it.
 
 3. **Stop and review.** Come back and select **Stop and review**. Each kept
@@ -422,7 +474,7 @@ stray shape and draw a box around it instead.
    is off while review is open, since the reference has only the readings
    you kept: keep them to save them with the reference, or go **Back** to
    save without review's changes. To record more, keep
-   the place it reads, the characters' color, and the tolerance as they
+   the place it reads and the [text color](#text-color) as they
    were, on a screenshot of the same window size: if you changed them,
    **Use its settings** puts them back. In a reference you teach by itself,
    that moves the box it recorded at back to where it was and to the top of
@@ -472,10 +524,10 @@ readings you want, then select **Save reference**, which still works after
 the window closed: **Change window** drops everything you have not saved. To
 record more, open the window again and **Edit** the reference.
 
-A recording finds its shapes with the characters' color and tolerance it was
-started with, and a reference learns the kept readings with the ones it has
-when you save. Keep them as they were until you save. With another color or
-tolerance a kept reading can show other shapes than the recording counted:
+A recording finds its shapes with the [text color](#text-color) and
+tolerance it was started with, and a reference learns the kept readings with
+the ones it has when you save. Keep them as they were until you save. With
+another text color or tolerance a kept reading can show other shapes than the recording counted:
 its text may not fit it anymore, which review and the save flag, and a shape
 the recording took for one it had may be in no kept reading. **Use its
 settings** puts the recording's own back.
@@ -507,8 +559,8 @@ often elsewhere in the window too: a stats panel, a second counter, a score
 on a results screen. With **Look in** set to **The whole window**, a
 recording collects characters from all of it. The place the reference
 reads, its first box or the value's region, is the example: AppyTappy looks
-for text in the **Characters' color** and as tall as the text that place
-shows on its screenshot, anywhere in the window, and reads each piece like
+for text that stands out as the text in that place does and is as tall as
+it shows on its screenshot, anywhere in the window, and reads each piece like
 the place itself. While it records, the window shows an
 outline around each piece it found the last time it looked, and **Recording
 the whole window** says in how many places that was.
@@ -539,8 +591,8 @@ for the shapes it draws differently.
 It has limits, and review is where you deal with them:
 
 - **It can pick up other text.** A menu's label or a name in the same color
-  and size is kept too. When you
-  [chose what the reference needs](#choose-what-it-needs), a reading whose
+  and size is kept too. While you teach the reference for a value that
+  [needs characters](Values#characters-a-number-needs), a reading whose
   text shows none of those characters starts with **Keep** cleared and says
   so; set its **Keep** if you want it after all. A reading that mixes both,
   such as `Lv 5`, starts kept, since its `5` may be the only one. So does

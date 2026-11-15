@@ -31,7 +31,10 @@ back to the automation with the value picked.
    - **Drag over the live window.** While the window shows what to read, drag
      a box around it. The drag takes the screenshot as it starts, the
      picture holds still while you drag and gives way to the screenshot once
-     it is taken, and the region goes on that screenshot.
+     it is taken, and the region goes on that screenshot. To draw it again
+     on a newer frame, select **Live** in the strip, where the region shows
+     over the window, and drag again. While you edit a value, a drag places
+     the region only while the window has the size the value was drawn at.
    - **Take a screenshot and draw on it.** Select **Take screenshot**, or
      press the screenshot shortcut, `F9` at first, then drag a box on the
      screenshot, as [Draw the region](#draw-the-region) describes. The
@@ -53,7 +56,9 @@ back to the automation with the value picked.
 
 3. **Characters,** for a **Number**. Pick the reference the number reads
    with, make one with **New reference from this region**, or teach one with
-   **Record readings**, as [Checks](#checks) describes. Then select
+   **Record readings**, as [Checks](#checks) describes. This step and
+   **Check and save** don't show the region, apart from a recording's
+   outline; go back to **Where to read** to change it. Then select
    **Next: check and save**.
 4. **Check and save,** for a **Number**, or **How to read it** for the other
    checks, which set up the check here, as [Checks](#checks) describes, and
@@ -99,7 +104,10 @@ from it: draw the region on another screenshot, or remove the state, first.
 ### When the window isn't found
 
 AppyTappy captures only a window it would read for the application, so what you
-draw is what your automations see.
+draw is what your automations see. A saved value's or reference's editor
+shows the same reasons in place of the window, as
+[While the application isn't open](#while-the-application-isnt-open)
+describes.
 
 - **The application isn't open, or its window doesn't match.** Open the
   application and select **Refresh**. If it is open, the way AppyTappy finds
@@ -119,6 +127,41 @@ draw is what your automations see.
   capture it; check that it is the window you mean.
 - **The applications couldn't be read.** AppyTappy says why. Select
   **Refresh** to read them again.
+
+### While the application isn't open
+
+**Edit** and **Fix at this size** on a value, and **Edit** on a
+[reference](References), open the editor at once, with no step before it.
+AppyTappy looks for the application's window and shows it live as soon as it
+finds the one window that fits.
+
+Until then, the editor shows a panel where the window would be, such as
+**Example App isn't open**, with **Refresh**. Open the application and select
+**Refresh**; the window then shows without another step. If several windows
+fit equally well, the panel lists them: pick one. **Change how it's found**
+is there when the window doesn't match, once you saved or discarded what you
+changed in the editor.
+
+Everything that doesn't need the window works meanwhile: names, the check's
+settings, **Characters it needs**, **Stays at**, the tolerance of a
+reference's text color, and saving a change that needs no new screenshot.
+What needs the window is off and says why: **Take screenshot**, recording,
+detecting a bar, and the box that shows what the value reads on the live
+window. The screenshot shortcut does nothing meanwhile, and the first tile
+under the stage reads **No window** instead of **Live**.
+
+If the application closes while you edit, the same panel takes the live
+window's place. What you changed stays, and so do the screenshots you took:
+select one under the stage to keep working on it. Open the application
+again and select **Refresh**, and the editor goes on with the window.
+
+If no open window matches everything that must match, AppyTappy captures the
+fallback window and says so above the window, with
+**Change how it's found** beside it. Check that it is the window you mean.
+
+If an anti-cheat product is running, the editor says so above the window:
+reading the screen is fine, but set the application's
+[anti-cheat](Applications#anti-cheat) before giving it key press or click actions.
 
 ## Draw the region
 
@@ -254,26 +297,22 @@ instant can then be missed.
 ## Checks
 
 - **Number** reads a number, such as `87%` or `-12.5`, with a
-  [reference](References): the color and shapes of the application's
-  characters. Pick one of the application's references, or select
+  [reference](References): the shapes of the application's
+  characters. **Characters it needs** says what the value can show, as
+  [Characters a number needs](#characters-a-number-needs) describes. Pick
+  one of the application's references, or select
   **New reference from this region** to make one from the region you drew.
   **Edit** changes the picked one, such as to teach it a digit it does not
-  know yet. A reference that has yet to learn characters it needs lists them
-  after **Missing**; it still reads the characters it knows.
+  know yet. A reference that has yet to learn characters the value needs
+  lists them after **Missing**; it still reads the characters it knows.
   **Record readings** teaches the picked one, or a new one, from
   what the region shows while you use the application, as
-  [Record screenshots](#record-screenshots) describes.
-  **Characters it reads** says which of the reference's characters the value
-  reads, as [Characters a number reads](#characters-a-number-reads)
-  describes. Turn on
+  [Record screenshots](#record-screenshots) describes. Turn on
   **Whole number only** to ignore every digit after the
   decimal point, so `87.5%` reads as 87. The reference still has to know the
   point, so teach it on a screenshot that shows one.
-  To read numbers with a thousands separator, such as `1,234`, teach the
-  reference the `,` too. Turning on **Decimal point** and **Comma** under the
-  reference's [**Characters it needs**](References#choose-what-it-needs)
-  lists them as missing until it has learned them. That list only says what
-  is left to teach: it does not change how a number reads. A `.` is always
+  To read numbers with a thousands separator, such as `1,234`, turn on
+  **Comma** and teach the reference the `,` too. A `.` is always
   the decimal point, and a `,` only
   separates thousands: it counts only between groups of three digits, so
   `12,5` reads as 12. Any other character after the digits ends the number,
@@ -315,63 +354,72 @@ differs from it only in capitals**. A name that breaks a rule says which under
 it, and the value waits with **Fix each state name that has a message under
 it** until every name can be saved.
 
-### Characters a number reads
+### Characters a number needs
 
-A reference can know a whole font: digits, signs, and letters. A value that
-shows only some of them reads better when it reads only those, since it can
-then no longer take one character for a lookalike, such as a `0` for an `O`
-or a `2` for a `Z`. Under the reference you picked, **Characters it reads**
-chooses them:
+A reference is a font: it can know digits, signs, and letters, and several
+values can share it. Each Number value says which characters it needs, under
+**Characters it needs** in the step that picks its reference. Turn on
+everything the value shows: its digits and any sign right after them, such
+as the `%` in `87%`. A new value starts with nothing turned on, so it reads
+every character its reference knows until you choose.
 
-- **All it knows** reads every character the reference knows, and any it
-  learns later. A new value starts with it.
-- **Digits** reads `0` to `9` and nothing else. A digit the reference learns
-  later is read too.
-- **Digits and symbols** reads the digits and each character the reference
-  knows that is neither a digit nor a letter, such as `%`, `.`, `,`, `:`,
-  `/`, `-`, and `+`. It shows while the reference knows such a character. A
-  symbol the reference learns later from another value or the References
-  page is not added: the value then shows
-  **Choose…** with the characters it reads turned on, and choosing
-  **Digits and symbols** again adds the new symbol.
-- **Choose…** shows each character the reference knows with a box, with the
-  ones the value reads so far turned on. Turn on the ones the value shows, at
-  least one. Choosing it keeps every character the value reads so far,
-  learned or not, so choosing it after **Digits** keeps all ten digits. A
-  character the value reads that the reference has yet to learn shows too,
-  outlined, and a note under the list says the reference has yet to learn
-  it: it reads once the reference learns it, and you can turn it off.
+- **Digits** is `0` to `9`.
+- **Decimal point**, **Comma**, **Percent**, **Minus**, **Plus**, and
+  **Colon** are each one sign. Turn on the ones the value shows. For how a
+  number reads around a `:` or `/`, see [Checks](#checks).
+- **Uppercase** and **Lowercase** are the English letters `A` to `Z` and `a`
+  to `z`, each case on its own, and **Question mark** and
+  **Exclamation mark** are the punctuation that goes with them. A number
+  value reads no text. Turn letters on only when the value's region shows
+  them with the number, such as the `Lv` in `Lv.5`.
+- **Other characters** takes anything else: type each character the region
+  shows, such as `/` or `°`. Delete a character there to stop needing it.
+  Spaces do not count. A value with more characters than it can need waits
+  with **A value needs at most 128 characters. Remove some.** until you
+  remove some.
 
-Picking another reference keeps **All it knows** and **Digits**, takes
-**Digits and symbols** from the new reference's symbols, and keeps a
-**Choose…** set as it is: a character the new reference has yet to learn
-shows outlined, so you can turn it off. Teaching
-the reference from this value, with **Edit** or **Record readings**, adds a
-new symbol to **Digits and symbols** and changes no other choice.
+A choice that holds only some of its characters, such as **Digits** with `0`
+to `5`, shows as partly on with how many it holds, and its characters show
+in **Other characters**, where you can remove each. Select the choice to turn
+all of it on, and again to turn all of it off.
 
-Under the list, the value shows the characters it reads. The choice belongs
-to the value. The reference keeps every character it knows, so another value
-can read more of the same reference, and the References page still lists them
-all.
+The characters are the value's. Its reference keeps every character it
+knows, so another value can need more of the same reference, the References
+page still lists them all, and picking another reference changes nothing
+you turned on.
 
-The value takes its number from the characters it reads alone. A character
-it does not read, and its reference knows, is text to it: it ends the number
-or comes before it, and is never part of it. So **Digits** reads `87%` as 87
-and `Lv.5` as 5.
+The list does two things. It says what to teach: the list of references
+shows after **Missing** which needed characters each has yet to learn, and a
+reference you make or edit from the value shows the same list, as
+**Characters the value needs**, and what is
+[still missing](References#what-it-has-learned). When the reference you
+picked knows none of them, a note under the references says so: teach it
+them, or choose another reference.
+
+It also says what the value reads. A value that shows only some of a font
+reads better when it reads only those characters, since it can then no
+longer take one for a lookalike, such as a `0` for an `O` or a `2` for a
+`Z`. The value takes its number from the characters it needs alone. A
+character it does not need, and its reference knows, is text to it: it ends
+the number or comes before it, and is never part of it. So a value that
+needs only **Digits** reads `87%` as 87 and `Lv.5` as 5.
 
 The value reads nothing while a character it leaves out is a part of the
 number its region shows, and says that it leaves out a character its number
-holds, since the number would be another number without it. So **Digits**
-reads none of `-5`, `.5`, `87.5%`, and `1,234`: add the `-`, the `.`, or the
-`,`. With **Whole number only** on, the number ends at its `.` anyway, so
-**Digits** reads `87.5%` as 87. A digit the value leaves out fails the read
-the same way. A shape the reference has not learned still fails the read
-before the number ends, whatever the value reads: text needs no teaching
-only after a character the reference knows has ended the number, such as the
-`HP` in `37% HP`.
+holds, since the number would be another number without it. So a value that
+needs only **Digits** reads none of `-5`, `.5`, `87.5%`, and `1,234`: turn
+on **Minus**, **Decimal point**, or **Comma**. With **Whole number only**
+on, the number ends at its `.` anyway, so such a value reads `87.5%` as 87.
+A digit the value leaves out fails the read the same way. A shape the
+reference has not learned still fails the read before the number ends,
+whatever the value needs: text needs no teaching only after a character the
+reference knows has ended the number, such as the `HP` in `37% HP`.
 
-A [fix](#fix-a-value-at-one-size) that reads with its own reference reads the
-same characters of that reference.
+With nothing turned on, the value reads every character its reference
+knows, and any it learns later, and no character shows as missing.
+
+A [fix](#fix-a-value-at-one-size) that reads with its own reference needs
+the same characters as its value.
 
 ### Show matching pixels
 
@@ -405,8 +453,8 @@ at the size the value was drawn at, as the region does.
   value is yes while the distance is at most the tolerance. A region can read
   yes with few pixels tinted, or no with many, when its colors average out.
 
-A [reference](References#make-a-reference) has the same switch for its
-characters' color.
+A [reference](References#text-color) has the same switch for what counts
+as its characters.
 
 ## Detect a bar's colors
 
@@ -547,8 +595,9 @@ the check:
 - For a **Number** or a **Bar fill** check, draw the box around everywhere
   the value can show. The box is then a reading area, drawn with a dashed
   outline, and AppyTappy reads the number or the bar wherever it is inside
-  it. A **Number** check reads everything in the area that has the
-  characters' color, so keep other text and shapes of that color out. A
+  it. A **Number** check reads everything in the area that stands out from
+  the background, or that has the [text color](References#text-color) of
+  a reference that has one, so keep other text and shapes out. A
   **Bar fill** check counts everything in the area with a color near the
   bar's filled or empty color, so keep anything else of those colors out.
   Neither looks outside the area. The value keeps that its region is a
@@ -621,11 +670,11 @@ the size the value was first drawn at. At that size, [edit the
 value](#edit-a-value) instead. **Matches no state** isn't always wrong: the
 region may show none of the states right now.
 
-1. AppyTappy finds the application's window and names it; select
-   **Capture this window**. If it has none to capture, see
-   [When the window isn't found](#when-the-window-isnt-found). AppyTappy
-   takes a screenshot of the window at its size now, with the region where
-   the value would be read there: it **Starts from the scaled region**.
+1. AppyTappy finds the application's window and takes a screenshot of it at
+   its size now, with the region where the value would be read there: it
+   **Starts from the scaled region**. A fix is drawn on that screenshot, so
+   [while the application isn't open](#while-the-application-isnt-open) it
+   waits for the window.
 2. Move the region onto the value, then select **Next: how to read it**.
    For a value drawn as a [reading area](#content-that-moves), the region
    **Starts from the scaled reading area**, with a dashed outline: move or
@@ -636,8 +685,9 @@ region may show none of the states right now.
    The fix compares with the first drawing's tolerance.
    For a **Number** check, **Read with** keeps the reference the value reads
    with at every size, or **Learn a reference at this size** teaches a new
-   one from this size's screenshots. A **Bar fill** or **Color** check keeps
-   its colors.
+   one from this size's screenshots. A **Number**'s region doesn't show in
+   this step; go back to **Where to read** to move it. A **Bar fill** or
+   **Color** check keeps its colors.
 4. Select **Save fix**.
 
 At that size AppyTappy then reads the fix exactly, instead of scaling. The
@@ -665,11 +715,11 @@ and draws the value again at one other size. The editor is headed
 **Edit** with the value's name and saves with **Save changes**; a fix is
 headed **Fix** and saves with **Save fix**.
 
-1. AppyTappy finds the application's window and names it; select
-   **Capture this window**. If it has none to capture, see
-   [When the window isn't found](#when-the-window-isnt-found). AppyTappy
-   takes a screenshot of the window and opens the value as it is saved. The
-   application has to be running, as for a fix, whatever you change.
+1. The editor opens on the value as it is saved. AppyTappy finds the
+   application's window and takes a screenshot of it.
+   [While the application isn't open](#while-the-application-isnt-open), you
+   can still change and save everything but the region and a **State**
+   check's pictures, which need a screenshot.
 2. **Where to read.** Change the **Value name**, the **Check**,
    **This content may move**, or **Stays at**, or move the region.
    **Stays at** opens as automatic unless the value was saved with another

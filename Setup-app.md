@@ -13,7 +13,26 @@ This page covers what the user guide leaves out.
 
 ## Behavior the guide leaves out
 
-- **Picker.** The picker of a value or reference chooses a saved application
+- **Editing without the window.** A saved value's or reference's flow opens
+  its editor at once and looks for the application's window from there
+  (`lib/windowSearch.ts`, `lib/useWindowSearch.ts`);
+  [Window search](State-machines#window-search) lists its states. It
+  resolves the window as the picker does, with the same look and
+  `pickerStep`, so it captures only a window a session would read. The
+  owner's commands that the editor calls answer without a picked window:
+  `try_edit` judges the trial against the saved files, `reading`,
+  `explain_reading`, and `window_size` answer nothing, `edit_value` saves
+  what names no screenshot, and `save_reference_settings` saves a saved
+  reference's name, text color, and tolerance with its samples as they
+  are. `set_characters` and `save_reference` learn from a
+  region on a screenshot, so they need a session that has one. The
+  anti-cheat products the look found show above the stage, and so does a
+  window taken only as the fallback. When the window closes, the editor
+  keeps its session and captures the window again once it is back, as
+  [Window search](State-machines#window-search) describes. A flow that
+  finishes a draft keeps the picker, since the draft's screenshots come back
+  only into a picked window's session.
+- **Picker.** The picker of a new value or reference chooses a saved application
   and then resolves that application's window with its own match
   (`lib/picker.ts`); [Picker](State-machines#picker) lists its states. One
   look (`lib/useAppWindows.ts`) is one `list_app_windows` command: the owner
@@ -133,9 +152,9 @@ This page covers what the user guide leaves out.
   reads as a number in its region, placed as a value of its application
   is. A reference opened from a number is tried as that number will read
   with it once both are saved (`ReferenceTrial`): whole when the number
-  is, at its side of the window, and with the characters its choice comes
-  to for the reference as taught (`charactersOnceTaught` in
-  `lib/check.ts`), which the save then gives the number.
+  is, at its side of the window, and with the characters the number
+  needs. A reference made by itself is tried with every character it
+  knows.
 - **Leaving a flow.** Each flow reports what leaving it would lose
   (`lib/unsaved.ts`): nothing while what it shows has the same content as
   what it started with, unsaved work otherwise, or a save under way. A
@@ -197,8 +216,10 @@ This page covers what the user guide leaves out.
   the page: `match_pixels` takes a screenshot's index, a rectangle of it, and
   the rule, and answers the pixels the rule takes (`match_preview.rs`). Each
   rule asks the function its reader asks, so the tint and the reading agree
-  at the tolerance's edge: `DigitReader::is_ink` for a reference's
-  characters, `BarFill::classify` for a bar, and `Rgb::near` for a
+  at the tolerance's edge: `DigitReader::ink` for a reference with a text
+  color and `DigitReader::ink_like` for one without, which takes the
+  background of the selected box and shows what stands out from it on the
+  whole screenshot; `BarFill::classify` for a bar, and `Rgb::near` for a
   color check, which the check itself asks about the region's average color.
   A color check's answer carries that average, its distance from the color,
   and what the check reads on the rectangle. The answer holds each kind of
@@ -322,27 +343,40 @@ This page covers what the user guide leaves out.
   reference belongs to a saved application. Its name and ID follow the
   rules a value's do, so it keeps its ID when renamed.
   One that a value reads with cannot be deleted.
-- **Expected characters.** A reference may list the characters the user says
-  it needs, as [Choose what it needs](References#choose-what-it-needs)
-  describes. The list guides and never decides. `appytappy-sources` builds a
-  reference's reader from its color, tolerance, and samples alone, so the
-  list adds no glyph, labels no shape, and leaves number parsing as it is.
-  No rule of the file covers it either: the runtime and the setup app load
-  an application whatever its list holds. The save is the one place that
-  shapes it. `expected_characters` in `check_spec.rs` writes each character a
+- **Expected characters.** A number value may list the characters it needs,
+  as [Characters a number needs](Values#characters-a-number-needs)
+  describes, in its check's `characters`. The list is the value's: a
+  reference is a font with no list of its own, so values that need different
+  characters share one. The list does two jobs. The value reads only those
+  characters of its reference, as [Checks](Screen-regions#checks)
+  describes, and the page compares the list with what a reference learned,
+  to show what is left to teach. `appytappy-sources` builds a reference's
+  reader from its text color, if it has one, its tolerance, and its samples
+  alone, so the list adds no glyph and labels no shape. The save shapes the
+  list: `expected_characters` in `check_spec.rs` writes each character a
   label teaches that is no control character, once, the digits `0` to `9`
-  first and the rest by code point, and refuses more than
-  `MAX_EXPECTED_CHARACTERS`, which the page reads as
-  `LIMITS.maxExpectedCharacters` to say so before the save. The page keeps
-  the list as one set of characters. `lib/expected.ts` reads a saved list as
-  that same set, so one written by hand shows as its characters and the next
-  save writes it in order; it reads each preset's state back from the set;
-  and its `coverage` splits the set and the learned characters into known,
-  missing, and extra, for the editor, the References page, and the reference
-  picker. The learned characters are those of the saved samples, the labeled
-  screenshots, and the kept readings. The save sends the set beside the
-  `characters` check, not in it, and it replaces what the saved reference
-  expected. A character is counted as a label's is: `is_label_character` in
+  first and the rest by code point, and leaves `characters` out for an empty
+  list. A save refuses more than `MAX_EXPECTED_CHARACTERS`, which the page
+  reads as `LIMITS.maxExpectedCharacters` to say so before the save. A
+  reference's trial takes its list through the same function. The page
+  keeps the list as one set of characters on the value's draft
+  (`Draft.characters`), empty for every character the reference knows.
+  `lib/expected.ts` reads a saved list as that same set, so one written by
+  hand shows as its characters and the next save writes it in order; it
+  reads each preset's state back from the set; and its `coverage` splits the
+  set and the learned characters into known, missing, and extra, for the
+  reference picker and the reference editor. The editor works on a copy of
+  the list (`Editing.needs`, which `startEditing` in `lib/captureDraft.ts`
+  takes from the value's draft), which the value takes back only when the
+  reference is saved (`withTaught`). `needsField` says how the editor shows
+  it: to change when opened from a value, to read when opened from a fix,
+  which needs what its value does, and not at all from the References page,
+  where a reference is taught for no characters. The cap holds where a list
+  is set or changed (`expected_within_limit`, and `buildSpec` on the page),
+  so a saved value with a longer list, written by hand, still takes a fix or
+  an edit that leaves the list alone. The learned characters are
+  those of the saved samples, the labeled screenshots, and the kept
+  readings. A character is counted as a label's is: `is_label_character` in
   `appytappy-config` serves the learner and the save, and the samples in
   `PARSE_CASES` hold the page's reading of labels and lists to the Rust
   side's.
@@ -406,9 +440,9 @@ value and for a reference.
 
 [Recording readings](References#record-readings) runs in the reference
 editor. A number value's **Record readings** opens that editor on the value's
-region, for the reference picked or a new one. A saved reference has its
-characters' color, so its recording starts at once; for a new one the editor
-opens on the screenshot the region is drawn on, with the color next to pick. Each frame is cut to the region and reduced
+region, for the reference picked or a new one, and the recording starts at
+once: with the saved reference's text color and tolerance, or by contrast at
+the tolerance a new reference starts with. Each frame is cut to the region and reduced
 to the shapes a reference reads: `DigitReader::shapes` finds the ink, splits it
 into characters, and scales each to the grid the check compares. A crop with
 no ink is skipped, and so is a frame of another size than the screenshot the
@@ -463,7 +497,7 @@ character is one shape.
 - **The whole window.** A recording that looks over the whole window
   (`Scope::Window`, **Look in** in the UI) collects from every run of text
   like its region's, as [Finding more like it](#finding-more-like-it) finds
-  them (`find::lines`): in the characters' color and within 15% of the
+  them (`find::lines`): ink as the region's is and within 15% of the
   height the region's characters had on its screenshot, which starting the
   recording measures once (`find::sample_heights`) and refuses when the
   region shows no ink there. Each of the reference's boxes is one more
@@ -501,7 +535,7 @@ character is one shape.
   500 ms, and skips the frames between without counting them
   ([Window look](State-machines#window-look)). A look takes the 32 runs
   nearest the region (`MAX_LINES`), nearest first, so a window full of text
-  in the characters' color does not use up the recording's 256 shapes
+  does not use up the recording's 256 shapes
   before the value's. The view carries where the last look found text
   (`spots`), which the page outlines on the live window.
 - **Sizes.** A recording follows its window to another size as a saved
@@ -531,16 +565,16 @@ character is one shape.
   wrong side records other pixels at another size, which review shows as
   readings that are not the value's: that is why the region's side is the
   value's where there is one, and why the rule is in one place.
-- **Color and tolerance.** The shapes are the ones the recording's own
-  characters' color and tolerance show, and "every shape is in a kept
+- **Text color and tolerance.** The shapes are the ones the recording's own
+  text color, or contrast without one, and tolerance show, and "every shape is in a kept
   reading" holds for those. A reference learns the kept crops again with the
-  color and tolerance it has at the save, as it does its labeled
+  text color and tolerance it has at the save, as it does its labeled
   screenshots. If the user changes either before saving, a crop can split
   into other shapes: its text may have another count of characters than the
   crop then shows, which `review_problems` and the save refuse by name, and
   a shape the recording counted as known may be in no kept crop. The page's
   own lists still follow the recording's shapes, so they can be off until
-  **Use its settings** puts the recording's color and tolerance back.
+  **Use its settings** puts the recording's text color and tolerance back.
 - **Signs in several marks.** The reader splits characters at columns with no
   ink. A sign whose marks share no column, such as a `%` drawn as two dots
   and a stroke apart, is one shape for each mark, each time alike, and no
@@ -549,7 +583,7 @@ character is one shape.
 The page works out what the shapes mean, because the labels live there
 (`lib/review.ts`, `lib/discovery.ts`). A reading's text names its shapes
 when it has one character for each. From that, while recording and in
-review, the page shows the characters the reference needs that nothing
+review, the page shows the characters the value needs that nothing
 shows, using the [expected characters](#behavior-the-guide-leaves-out) and
 `coverage`; the ones only the text reader's unchecked guesses show; and the
 ones the reference knows or a reading the user checked shows. A reading is
@@ -592,10 +626,10 @@ pictures first, then the labeled screenshots, then the kept readings, and
 saves the new ones as samples after its old ones. Review sends the characters
 it would save and asks which kept readings it could not learn. The owner
 learns them as saving would, in that order, with the reference's own
-characters' color and tolerance, and leaves out each reading that fails, so a
+text color and tolerance, and leaves out each reading that fails, so a
 conflict such as one shape typed as `l` in one reading and `1` in another is
 flagged on the reading that causes it. **Record more** goes on with the stopped
-recording only when the region, color, tolerance, and window size are the
+recording only when the region, text color, tolerance, and window size are the
 ones it was recorded with, and otherwise says so rather than start over. The
 window size is the one the region was drawn at, not the one the window has
 by then. The
@@ -612,23 +646,48 @@ review without keeping, and review's edits stay for the next one.
 
 [Find more like it](References#find-more-like-it) searches the screenshot
 the selected box is on for more text like the box shows
-(`recording/find.rs`). It reads the screenshot's ink with `DigitReader::ink`,
-the ink a read works from, and takes the band of inked rows with the most ink
+(`recording/find.rs`). It reads the screenshot's ink with
+`DigitReader::ink_like`: the reference's text color wherever it shows, or,
+for a reference that finds its characters by contrast, every pixel that
+stands out from the background of the box, which the pixels around the box
+give as they do for a read's region. It takes the band of inked rows with the most ink
 in the region with `Ink::line`, the rule a read finds its line by, so the two
-cannot differ. It joins touching ink, corners included, into blobs, leaving
-out blobs over twice that band's height, such as a panel in the same color.
+cannot differ. A search by contrast finds text on the box's background
+alone: text on a panel of another color is ink together with its panel, too
+tall a blob to be a run. It joins touching ink, corners included, into blobs, leaving
+out blobs taller than a quarter of the screenshot (`TALLEST_PART`), or than
+twice that band's height where that is taller, such as a panel in the same
+color.
 The sample's height is its tallest blob centered in the region,
 and a run's is its tallest blob, so a comma or a mark below the characters
-measures neither. Blobs whose rows meet and that start no further than the
-sample's height past each other join into a run of text; runs are looked up by
-bands of rows and dropped from the lookup once the next blobs start too far
-right of them, so a screenshot full of ink takes well under a second. A run
-within 15% of the sample's height (`SIZE_PERCENT`) that touches neither the
-region nor a find added already is a find; a shorter or taller run, at least
-half the sample's height, counts as another size, and smaller specks are
-ignored. Finds go top to bottom, then left to right; the first 12
-(`MAX_FOUND`) are kept with a margin of a quarter
-of the sample's height, and the rest are counted.
+measures neither.
+
+The search looks for one size of text at a time (`sizes_among`): the
+sample's height first, then each other height a blob has from 8 pixels up
+(`SHORTEST_OTHER_SIZE`), largest first, where heights within 15% of one
+another (`SIZE_PERCENT`) are one size. For each size, the blobs up to twice
+as tall, or for the sample's size up to twice the sample's line, whose rows
+meet and that start no further than the size past each
+other join into a run of text, and a run whose tallest blob is within 15% of
+the size is text of that size (`sized_runs`). The blobs that joined it are
+left out of the sizes after it; a blob that only lies inside its bounds
+joined nothing and stays for them. So the look for another size takes no
+ink from text of the sample's size, and the marks and parts of larger characters, such as a comma
+or the rings of a percent sign, stay with their text and are no small text
+of their own. Runs are looked up by bands of rows and dropped from the
+lookup once the next blobs start too far right of them, and filling the
+blobs is most of the work, so the other sizes add little. A
+recording of the whole window joins runs the same way, for the sizes of its
+examples, smallest first.
+
+A run that touches neither the region nor a find added already is a find.
+Finds of the sample's size come first, then each other size from the one
+nearest the sample's, and each size's go top to bottom, then left to right.
+The first 12 (`MAX_FOUND`) are kept with a margin of a quarter of their
+size, each of another size with how tall its characters are, and the rest
+are counted. A reference reads best at the sizes it learned
+([Matching](Screen-regions#matching)), so the finds of other sizes are
+how one screenshot teaches several.
 
 The owner keeps the search (`owner/found.rs`) with each find's pixels and
 sends each to the text reader. A new search replaces it, and dismissing,
@@ -637,19 +696,51 @@ forgets it; reads already
 queued for a forgotten search still run, and their text is dropped. Pictures
 of finds are asked for by the search's number, so an answer for a replaced
 search is empty. The UI lists
-the finds that may show the characters the reference needs (`fitsNeeds` in
+the finds that may show the characters the value needs (`fitsNeeds` in
 `lib/found.ts`), polls while text is still being read, and asks which kept
 finds the reference cannot learn (`found_problems`), learning them after the
 draft's own boxes the way review learns recorded readings. **Reread**
 (`reread_found`) cuts the named finds' ink again from the pixels the search
-kept, with the color and tolerance the draft has now, and sends it to the
-text reader; the reader is deterministic, so only a changed color or
-tolerance changes what it reads. Each find's view carries the color and
-tolerance it was last read with, and the UI reads a find again only when
+kept, with the text color and tolerance the draft has now, and sends it to
+the text reader; the reader is deterministic, so only a changed text color
+or tolerance changes what it reads. Each find's view carries the text color
+and tolerance it was last read with, and the UI reads a find again only when
 the draft's differ or its read failed (`rereadOffer`). Added finds become boxes of the draft
 (`lib/boxes.ts`), each a label with a `region` of its own on its screenshot,
 which the reference cuts instead of the spec's region, so they save as
 samples like any box the user drew.
+
+### Contrast tolerance
+
+A reference without a text color finds its characters by contrast, and the
+setup app chooses the tolerance it does that with (`contrast_tolerance`,
+`check_spec/contrast.rs`). The tolerance must do one thing: the reference
+learns every sample it has, saved, labeled, or recorded, so each splits into
+as many characters as its text has. The reference keeps the tolerance it has
+while that holds, so a reference that reads keeps reading the same way. When
+it cannot learn a sample, the owner tries the tolerances from 0 to 252 in
+steps of 4, and takes the middle of the longest run of them that every
+sample reads with, the lower run when two are as long. The middle leaves the
+most room on both sides: toward a tolerance so low that shading in the
+background counts as ink, and toward one so high that a character's
+anti-aliased edge counts as background. When no tolerance reads every
+sample, the reference keeps the one it has, and the save or the character
+check names the sample that fails.
+
+The page asks once a sample, the region, or the tolerance of the draft
+changed and then rested for a quarter of a second, so a label asks when it
+is typed and not at each key (`useContrastTolerance` in
+`lib/useContrastTolerance.ts`), and sets
+the draft's tolerance to the answer;
+[Contrast tolerance](State-machines#contrast-tolerance) has its states.
+It does not ask while the capture holds a recording, which keeps the
+tolerance it records with. A reference with a text color has its tolerance
+from the user, on a slider under **Text color**, and the page asks for none.
+Changing between the two starts the tolerance at 40, since it measures
+a distance from another color; one text color in place of another keeps
+it. A saved reference with no box has no samples in the draft to ask
+about, so `save_reference_settings` chooses the tolerance the same way,
+from the saved samples, when it saves the reference without a text color.
 
 ### Checking characters
 
@@ -659,9 +750,9 @@ way wherever it shows. `DigitReader::placed` gives each shape of a picture
 with the columns it came from, and `recording/character.rs` gives the shape
 a name, a hash of it, so the UI can tell that two places show the same
 shape without holding shapes. Finds (`FindView`) and recorded readings
-(`ReadingView`) both carry them, cut with the color and tolerance the place
+(`ReadingView`) both carry them, cut with the text color and tolerance the place
 was last read with, and `box_characters` answers them for a box of the
-draft, cut with the characters' color and tolerance the draft has.
+draft, cut with the text color and tolerance the draft has.
 `lib/confirm.ts` groups the shapes by the character the places' texts give
 them and turns each answer into edits of those texts and ticks, so the check
 keeps no texts of its own, and the list of finds and review show what it
@@ -872,10 +963,8 @@ saved file still names.
       "id": "percent_font",
       "name": "Percent font",
       "origin": { "kind": "recording" },
-      "ink": { "red": 255, "green": 255, "blue": 255 },
       "tolerance": 40,
-      "samples": [{ "image": "ref-percent_font-1.png", "text": "87.5%" }],
-      "expects": "0123456789.%"
+      "samples": [{ "image": "ref-percent_font-1.png", "text": "87.5%" }]
     }
   ]
 }
@@ -960,7 +1049,7 @@ check may have it, and it changes nothing the value reads. Each of its `fixes` h
 region; a state check's fix lists `images`, a picture for each state in the
 check's order, and a number check's fix may name its own `reference`.
 
-A number check's `characters` is the characters the value reads of its
+A number check's `characters` is the characters the value needs of its
 reference, such as `"0123456789%"`, and is left out when it reads every
 character the reference knows. Whitespace in it does not count, and neither
 does a character the reference has yet to learn. A check that names
@@ -970,12 +1059,20 @@ setup app writes each character once, the digits first, then the rest by
 code point. Its live check reads with the same glyphs, since `saved::build` chooses
 them for both.
 
-A reference's `expects` is the characters the user says it needs to know,
-and is left out when the user chose none. Only the setup app reads it, to
-show which characters a reference has yet to learn, so no rule covers it and
-a file loads whatever it holds. The setup app writes each character once,
-exactly as labels spell them, so `A` and `a` are two characters: the digits
-first, then the rest by code point.
+A reference's `tolerance` is how far a pixel's red, green, or blue may be
+from the background of a region and still be background, as
+[Ink](Screen-regions#ink) describes. A reference with a text color has
+it as `ink`, a color like `"ink": { "red": 255, "green": 255, "blue": 255 }`,
+and its `tolerance` is then how far a pixel may be from that color and still
+be ink. `ink` is left out when the reference finds its characters by
+contrast.
+
+A reference takes only the keys above. Any other key stops the file
+loading, as everywhere else in the file, with one exception: `expects`, a
+list of characters, is read and forgotten, so the next save leaves that key
+out (`ReferenceKeys` in `appytappy-config`). The exception is for the
+owner's saved files, and `ReferenceKeys`'s `expects` goes once they are
+saved again.
 
 An application's `overlay` is left out until the user first picks one. Its
 `mode` is `overlay` or `pictureInPicture`, and once the panel has been moved
@@ -1172,11 +1269,11 @@ format was saved by another version and can only be deleted.
 
 What each kind keeps in `state`:
 
-| Kind                     | What it keeps                                                                                                                                                                                                                                                                                                                                                                 | What it does not keep                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Automation               | `AutomationSetup` (`lib/flow.ts`): the editor's whole draft, with each click's application, button, way of clicking, focus choice, and target, and the application chosen for the condition                                                                                                                                                                                   | A value or application flow the editor had opened, and what such a flow would hand back                                                |
-| Application              | `AppSetup` (`lib/matching.ts`): the name, how the window is found, and how often it changes size                                                                                                                                                                                                                                                                              | The window picked in the list                                                                                                          |
-| Value, fix, or reference | `CaptureSetup` (`lib/captureDraft.ts`): the name, the step, whether the content may move, the check's whole draft (region, the screenshot it is drawn on, **Stays at**, tolerances, colors, states and their selections, labels, added found text, the reference, the characters it reads and **Whole number only**), the reference being edited with the characters it needs | A recording that runs or waits for review, the readings kept from one, an open **Find more like it** list, and the zoom of the picture |
+| Kind                     | What it keeps                                                                                                                                                                                                                                                                                                                                                                          | What it does not keep                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Automation               | `AutomationSetup` (`lib/flow.ts`): the editor's whole draft, with each click's application, button, way of clicking, focus choice, and target, and the application chosen for the condition                                                                                                                                                                                            | A value or application flow the editor had opened, and what such a flow would hand back                                                |
+| Application              | `AppSetup` (`lib/matching.ts`): the name, how the window is found, and how often it changes size                                                                                                                                                                                                                                                                                       | The window picked in the list                                                                                                          |
+| Value, fix, or reference | `CaptureSetup` (`lib/captureDraft.ts`): the name, the step, whether the content may move, the check's whole draft (region, the screenshot it is drawn on, **Stays at**, tolerances, colors, states and their selections, labels, added found text, the reference, the characters it needs and **Whole number only**), and the reference being edited with its copy of those characters | A recording that runs or waits for review, the readings kept from one, an open **Find more like it** list, and the zoom of the picture |
 
 Screenshots follow one rule, however they were kept: every screenshot the
 capture holds when the draft is saved goes into the draft, those a
@@ -1294,13 +1391,20 @@ application's `app.json` does.
 
 A sample of a labeled screenshot or a recorded reading keeps the whole region,
 not only the box around its characters. A
-reference that is edited learns its saved samples again with the color and
-tolerance the editor has then, and another color or a higher tolerance counts
-pixels as ink that a box cut for the saved settings would have dropped. A
+reference that is edited learns its saved samples again with the text color
+and tolerance the editor has then, which can count pixels as ink that a box
+cut for the saved settings would have dropped, and a reference that finds
+its characters by contrast takes each sample's background from the sample's
+outermost pixels, as a read takes its region's: its samples are cut with
+the pixels around the box, where a reference with a text color keeps the
+box alone. A reference that loses its text color keeps the pictures it has,
+so each of those samples needs room around its text; one drawn edge to edge
+is drawn again. A
 state's picture is the whole region because that is what the check compares.
 An added find's sample is the box the search cut around its text, with a
-margin of a quarter of the text's height, so a color or tolerance that counts
-more pixels as ink sees only those within the margin.
+margin of a quarter of the text's height, so a text color or tolerance that
+counts more pixels as ink sees only those within the margin, and the margin
+is the background the find's characters stand out from.
 
 ### Removal
 

@@ -20,7 +20,7 @@ draws them. A box is a state, and an arrow is a transition labeled with the
 event that causes it. `[*]` is where the machine starts or ends.
 
 Many messages travel between threads, so a message can arrive after the state
-it was about has gone. Fourteen guards drop such stale messages:
+it was about has gone. Fifteen guards drop such stale messages:
 
 - **Session IDs.** The runtime gives each reader session a new `SessionId`
   (`apps/runtime/src/model.rs`). The owner drops a reading whose session no
@@ -50,7 +50,11 @@ it was about has gone. Fourteen guards drop such stale messages:
   records (`Owner::stop_recording`). The page sends the screens' picks one
   at a time and drops a pick whose screen went before its turn
   (`screenCaptures` in `apps/setup/src/lib/capture.ts`), so a closed
-  screen's late pick never takes the slot from the next screen's pick. The
+  screen's late pick never takes the slot from the next screen's pick. A
+  pick that continues a capture keeps that capture's session only while the
+  slot still holds it (`Owner::pick_again`), and the
+  [window search](#window-search) drops the end of a capture of another
+  window than the one that runs. The
   automation editor's watch takes the slot outside that line
   (`Owner::watch`), so such a pick can still replace a watch; the owner then
   refuses the watch, and the editor watches again. The owner answers nothing
@@ -69,7 +73,18 @@ it was about has gone. Fourteen guards drop such stale messages:
   (`Gate::Abandoned`). The [character check](#character-check) remembers
   the readings it left out under their recording's number, and keeps none
   again for another recording (`leftOutOf` in
-  `apps/setup/src/lib/useCharacterCheck.ts`).
+  `apps/setup/src/lib/useCharacterCheck.ts`). It remembers the places that
+  joined a closed check under the numbers of their search and their
+  recording, and counts a find of another search, or a reading of another
+  recording, as one that never joined and was never left out
+  (`earlierOf`), and forgets a box that joined once the box is deleted,
+  so a box drawn with its ID is not taken for it.
+- **Pick numbers.** A capture screen that picks its window with the picker
+  numbers each pick (`pickedWindowStep` in
+  `apps/setup/src/lib/windowSearch.ts`). The owner's answer that the capture
+  ended carries the number of the pick it was asked under, and one for an
+  older pick is dropped, so an answer still on its way at
+  **Change window** never says that the window picked since has closed.
 - **Detection keys.** The capture screen keys a bar detection by its region,
   the screenshot the region was drawn on, and the indexes of the screenshots
   there are. An answer for any other key than the request under way is dropped. What two
@@ -77,10 +92,17 @@ it was about has gone. Fourteen guards drop such stale messages:
   are the same.
 - **Box character keys.** The [character check](#character-check) asks
   which characters each box of the reference shows under a key made of the
-  box's screenshot and region and the characters' color and tolerance
+  box's screenshot and region and the reference's text color, or that it
+  has none, and tolerance
   (`boxCharactersKey` in `apps/setup/src/lib/useBoxCharacters.ts`). An
   answer for a key that no box has anymore, such as where a box was before
   it moved, is dropped (`arrived`).
+- **Contrast fit keys.** The [contrast tolerance](#contrast-tolerance) of a
+  reference being taught is asked for under a key made of everything the
+  answer depends on: the region, the samples, and the tolerance
+  (`fitKey` in `apps/setup/src/lib/useContrastTolerance.ts`). An answer
+  under another key than the reference asks under now is dropped
+  (`fitArrived`).
 - **Pointer IDs.** A region drag keeps the ID of the pointer that started it
   (`apps/setup/src/lib/drag.ts`). A move, a release, a cancel, or a failed
   capture of any other pointer is dropped, and so is every event but a press
@@ -1101,6 +1123,7 @@ draft opens from its page with none waiting:
   saved automation, application, or reference with a draft of changes offers
   **Finish draft** in place of **Edit**, so the saved item and its draft
   never change apart. A value, fix, or reference flow that finishes a draft
+  starts with the [picker](#picker) and
   brings the draft's screenshots back only after its window is picked, since
   picking a window clears the session's. **Change window** after that asks
   first, then starts the capture over without what the draft kept; a draft
@@ -1230,9 +1253,11 @@ forward.
 
 ### Picker
 
-The first step of the value and reference flows
-(`apps/setup/src/components/Picker.tsx`) chooses the application and finds
-the window to capture. Its state is the chosen application, the window picked
+The first step of a flow that makes a value or a reference, or finishes a
+draft of one, (`apps/setup/src/components/Picker.tsx`) chooses the
+application and finds the window to capture. A flow that changes a saved
+value or reference has no such step: its editor makes the
+[window search](#window-search). Its state is the chosen application, the window picked
 among several, the capture it asked for (`Start`), and the newest look at the
 saved applications and the open windows (`Look`, from
 `apps/setup/src/lib/useAppWindows.ts`). `pickerStep` in
@@ -1286,9 +1311,9 @@ stateDiagram-v2
   **Refresh** looks again.
 - **NoApplications** and **Choosing** show the list of saved applications
   with **Add application** in it. With one saved application there is no
-  choice, and the picker resolves that one. A flow that has its application,
-  **Fix at this size**, or **Edit** on a value or a reference, shows no list
-  and never reaches them.
+  choice, and the picker resolves that one. A flow that finishes the draft
+  of a fix or of a reference's changes has its application already, so it
+  shows no list and never reaches them.
 - **Missing** is a chosen application that the look does not find: the flow's
   own, one handed over by the application flow, or the last choice. The
   picker says so instead of asking for a choice as if none had been made.
@@ -1316,6 +1341,90 @@ stateDiagram-v2
   it ends, as [Pages and flows](#pages-and-flows) describes. **Change window**
   in the capture opens a new picker with the same application, and with the
   same window picked when several fit.
+
+### Window search
+
+**Fix at this size** and **Edit** on a value, and **Edit** on a reference
+that has no draft, open the capture screen at once
+(`SavedCapture` in `apps/setup/src/pages/CaptureFlow.tsx`), which gets its
+window while it shows. Its state is the newest look at the saved
+applications and the open windows, as the [picker](#picker) makes them and
+resolved by `pickerStep` for the flow's application, and the capture it
+asked for, a `WindowCapture`. `searchStep` in
+`apps/setup/src/lib/windowSearch.ts` is the capture's transition, and
+`windowAbsence` names what the stage shows in place of the window.
+
+```mermaid
+stateDiagram-v2
+    [*] --> None: the editor opens and the first look starts
+    None --> Starting: a look finds one window that fits best
+    None --> Starting: the user picks one of several that fit equally well
+    Starting --> Running: pick_window answers
+    Starting --> Refused: pick_window fails
+    Refused --> None: Refresh
+    Refused --> Starting: the user picks one of several
+    Running --> None: Change window, which stops the capture and looks again
+    Running --> None: the window closes, and a new look starts
+```
+
+- **None** shows a panel on the stage in place of the window
+  (`components/capture/WindowAbsent.tsx`) that says where the look stands:
+  under way, the application isn't open, several windows fit and are listed
+  to pick from, the look failed, or the application can't be read anymore.
+  **Refresh** makes a new look, and each look that finds exactly one window
+  starts its capture, so nothing else is pressed. Where the window cannot be
+  told from the application's match, the panel offers
+  **Change how it's found**, which opens the application flow as the picker
+  does; it is off while the editor holds unsaved work, which leaving would
+  drop.
+- **Starting** sends one `pick_window`, through the screens' one line of
+  picks ([Capture slot](#capture-slot)). The pick continues the capture the
+  editor still holds, which is one whose window closed, so the owner keeps
+  the session's screenshots, recording, and found text under the new
+  capture (`Owner::pick_again`). **Refresh** and the listed windows wait for
+  its answer. An answer that arrives while no capture is starting is
+  dropped.
+- **Refused** shows why, such as a window that closed since the look. A look
+  does not start the capture again by itself, so a window that cannot be
+  captured is not asked for over and over: **Refresh** returns to **None**
+  with a new look, and picking a listed window starts that one.
+- **Running** shows the live window, and the look is not consulted again.
+  When the window was taken only as the fallback, the editor says so above
+  the stage and offers **Change how it's found** there. **Change window**
+  stops the capture and opens a new editor on a new look, after asking
+  about unsaved work.
+- **The window closes.** Three signs ask the owner whether the capture
+  slot is **Ended** (`capture_ended`): each failure of the live view, a
+  screenshot that is refused, and a recording that stops with a problem or
+  cannot start (`showsNewCloseSign`), so a close is noticed while a
+  screenshot shows too. `endedAsks` sends one ask at a time and at most one
+  a second, since a live view that fails without ending fails with every
+  frame. A sign that arrives during an ask or inside that second is kept:
+  one ask follows when the second is over. When the slot is ended, the capture returns to **None** and a new
+  look starts, so the panel shows again with **Refresh**, in place of
+  whatever screenshot showed, and the window is captured again once a look
+  finds it. The editor is the same one: its draft, its
+  screenshots, and what it recorded stay, and the screenshots still show
+  while the panel takes the live window's place. The end carries the
+  window's handle, and `searchStep` drops one for another window than the
+  capture that runs, such as an answer that arrives after **Change window**
+  captured another. A failure that does not end the capture changes
+  nothing here: the stage shows it until a good frame.
+- When the editor shows again after **Change how it's found**, the focus
+  lands on the way forward (`windowLanding`): the first listed window,
+  **Change how it's found**, or **Refresh**, and **Take screenshot** once
+  the window is captured. It waits while a look or a capture's start is
+  under way.
+- While the capture is not **Running**, the editor works on everything that
+  needs no window. **Take screenshot**, recording, and bar detection are
+  off with the reason, the screenshot shortcut is not registered, the
+  strip's first tile reads **No window**, and the live reading says why it
+  reads nothing. A value's trial tried then is judged against the saved
+  files but not kept to read with (`Owner::go_live`), so it is tried again
+  once the capture runs. A saved reference with no box and no recording
+  saves its name, text color, and tolerance with its samples
+  as they are (`save_reference_settings`), which needs no screenshot;
+  teaching it more needs a box on a screenshot.
 
 ### Click target tries
 
@@ -1563,6 +1672,7 @@ stateDiagram-v2
     Previewing --> Previewing: another window is picked, which stops and starts again
     Failed --> Previewing: another window is picked
     Ended --> Previewing: another window is picked
+    Ended --> Previewing: the window is picked again, which keeps the session
     Previewing --> Watching: the automation editor watches a value
     Watching --> Previewing: a window is picked
     Watching --> Watching: the window settles at another size, which starts the capture again at the value's region there
@@ -1595,7 +1705,12 @@ stateDiagram-v2
   answered, and a pick whose screen went by its turn is not sent. Otherwise
   a pick that a closed screen sent could take the slot after the next
   screen's, and the closed screen's stop of it would leave the next screen
-  with no capture. While one holds it, the pages' lists are read only after
+  with no capture. A pick can name the capture it continues
+  (`Owner::pick_again`): while the slot still holds that capture, the new
+  one takes its place and the session's screenshots, check, recording, and
+  found text stay, and when another capture took its place the pick starts
+  a session like any other. The [window search](#window-search) picks this
+  way after its window closed. While one holds it, the pages' lists are read only after
   a save.
 - The automation editor's watch (`liveWatchStep` in
   `apps/setup/src/lib/liveWatch.ts`) holds the owner's watch number, the
@@ -1612,8 +1727,12 @@ stateDiagram-v2
 - **Ended** is a failure whose `ended` flag is set, for a `NotConnected`
   error: a closed window, a lost graphics device, or a capture panic. Frames
   after it are dropped, and a screenshot, a new recording, and **Record
-  more** are refused with "Change window to pick it
-  again". Only a stop or another pick leaves it.
+  more** are refused with the failure's error. `capture_ended` answers
+  whether the slot is in it, and each screen says its own way back: a new
+  value's or reference's capture screen says to select **Change window**
+  (`PickedCapture`), which drops an answer asked under an older
+  [pick number](#how-to-read-this-page), and the [window search](#window-search) shows its
+  panel. Only a stop or another pick leaves it.
 - **WatchFailed** closes the capture and keeps the watch's error for the editor
   to show. Nothing starts the capture again, at any window size: the
   editor watches the value again.
@@ -1751,7 +1870,8 @@ stateDiagram-v2
 ```
 
 - **What to ask** (`plan`) is the screenshot shown, a rectangle of it, and the
-  rule: a reference's characters on the whole screenshot, or a bar's or a
+  rule: a reference's characters on the whole screenshot, by its text color
+  or by contrast with the background of the selected box, or a bar's or a
   color check's colors in the region.
 - **In flight** awaits one request's answer. The transition (`step`) sends a
   request at once while none is awaited and gives it the next number. One
@@ -1765,7 +1885,8 @@ stateDiagram-v2
   screenshot that is gone or a region that reaches past the window. A failure
   tints nothing, and the next change to what is asked leaves it.
 - **Blocked** has nothing to ask and says why under the switch: the live view
-  shows instead of a screenshot, a color is not picked, the region is not
+  shows instead of a screenshot, a color is not picked, a reference without
+  a text color has no box selected on the screenshot, the region is not
   drawn, or an edited value's region belongs to screenshots of another size
   than the one shown. Like **Off**, it forgets the request in flight, the queued request,
   and the answer, so nothing more is sent and an answer still on its way is
@@ -1892,7 +2013,7 @@ stateDiagram-v2
   recording stays full when it stops and when **Record more** goes on with
   it: **Stop** and review what it found, or **Discard** it to start a new
   one.
-- **Record more** needs the same region, ink, tolerance, window size, and
+- **Record more** needs the same region, text color, tolerance, window size, and
   choice of where to look, and clears the problem. The window size is that
   of the screenshot the region was drawn on, whatever size the window has
   since. The boxes may differ, since they only add sizes to look for, and so
@@ -1901,8 +2022,9 @@ stateDiagram-v2
   (`Recording::resume`). The page sends the
   stopped recording's own choice of where to look, so only the others can
   differ. When any of them differs (`settingsDiffer`), **Use its
-  settings** shows and puts the ink and the tolerance back
-  (`withRecordedInk`). A reference taught by itself read at a box, and the
+  settings** shows and puts the text color and the tolerance back
+  (`withRecordedInk`). The [contrast tolerance](#contrast-tolerance) waits
+  while the capture holds a recording, so it is never what differs. A reference taught by itself read at a box, and the
   [Reference boxes](#reference-boxes) machine keeps the ID of the box each
   new recording starts at (`recorded`). **Use its settings**
   puts that box back where the recording read, first in the list
@@ -2128,12 +2250,13 @@ stateDiagram-v2
 
 ### Live draw
 
-While a value has no place yet, the capture screen's first step lays a region
+While the live view shows, the capture screen's first step lays a region
 surface over the live window, so the user can drag where the value shows
 without taking a screenshot first. The press takes the screenshot the region
-goes on. `liveDraw` in `apps/setup/src/lib/liveDraw.ts` is the pure
-`(state, event)` transition, and `useLiveDraw` there holds the state, numbers
-the presses, and takes the screenshot.
+goes on, and the box drawn replaces any region already placed. `liveDraw` in
+`apps/setup/src/lib/liveDraw.ts` is the pure `(state, event)` transition,
+and `useLiveDraw` there holds the state, numbers the presses, and takes the
+screenshot.
 
 ```mermaid
 stateDiagram-v2
@@ -2180,10 +2303,17 @@ stateDiagram-v2
   it. One that arrives for another press than the one under way is dropped,
   and so is one that arrives once its press already has a screenshot.
 
-The surface shows only while the first step sets a new value's place, the
-live view shows, the value has no region, no recording runs, no review is
-open, and no color is being picked (`drawsLive` in
-`apps/setup/src/components/Capture.tsx`).
+The surface shows only while the first step sets the value's place, the live
+view shows, no recording runs, no review is open, and no color is being
+picked (`liveDrawFrame` in `apps/setup/src/lib/liveDraw.ts`). The live frame
+is the window shrunk to the stage's width, so its size alone doesn't tell the
+window's. A placed region shows over it, scaled, while the frame is one of a
+window of the size the region is drawn at (`regionOverFrame`), until a press.
+The box goes on the screenshot its press takes, except that an edited saved
+value's goes only on a screenshot of the window size it was drawn at
+(`regionFromLiveBox`). A press that places nothing takes a screenshot like
+**Take screenshot**, except that a region placed at another size stays where
+it is and that screenshot is removed again.
 
 ### Value steps
 
@@ -2627,20 +2757,22 @@ stateDiagram-v2
   and a newer search's jobs make the reader skip the rest.
 - **Reread** (`reread_found`) names the search by its ID and the finds by
   index. The owner cuts each named find's ink again from the pixels it kept,
-  with the characters' color and tolerance the draft has now, and sends it
-  to the text reader, so the find is `Pending` again. A find with no ink in
-  that color is `Failed`, and so is every find once the reader has stopped.
+  with the text color and tolerance the draft has now, and sends it
+  to the text reader, so the find is `Pending` again. A find that shows no
+  ink with them is `Failed`, and so is every find once the reader has stopped.
   A find that is still `Pending` is left waiting, so one read at a time is
   out for a find, and the reader's next answer for it is for its newest
   read. A reread that names a search that was replaced or forgotten reads
   nothing and answers nothing. A find named twice is read once. The reader
   reads the same ink as the same text, so a reread changes a find's text
-  only after the color or the tolerance changed, and each find's view
-  carries the color and tolerance its ink was last cut with (`read_with`).
+  only after the text color or the tolerance changed, and each find's view
+  carries the text color and tolerance its ink was last cut with
+  (`read_with`).
 - The UI keeps each find's tick, its text, and whether the user typed it
   (`useFound`) until a new search or a dismissal; a reread keeps them. A find
   starts unticked. It is listed when its text may show only characters the
-  reference needs, a lookalike digit counted as its digit (`fitsNeeds`), or
+  value the reference is taught for needs, a lookalike digit counted as its
+  digit (`fitsNeeds`), or
   while it is being read or the user typed it. Answers to a search the user
   moved on from are ignored by the UI's turn and, for pictures, by the
   search's number. A reread also starts a new turn, so the search's state as it
@@ -2657,8 +2789,8 @@ stateDiagram-v2
   and the flagged ones whose text is the reader's guess (`rereadOffer`). Text
   the user typed is never read again. It reads again each find whose read
   failed, since a failure can pass, and each guess last read with another
-  color or tolerance than the draft has now. When that leaves none, the
-  button stays, does nothing, and says to change the color or the
+  text color or tolerance than the draft has now. When that leaves none, the
+  button stays, does nothing, and says to set a text color or change its
   tolerance.
 - The screenshot outlines the finds the list holds (`listed`), each under
   its number in the search, so a skipped find leaves a gap in the numbers.
@@ -2679,10 +2811,11 @@ stateDiagram-v2
 
 The check of a reference's characters one at a time
 (`apps/setup/src/lib/confirm.ts`, held by `useCharacterCheck.ts`) is closed, or
-a `Guide`: the answers given so far, by shape, the places it left out, the
-places that have joined it, and a cursor. Beside it the hook holds `past`,
-the answers of the checks closed since the reference's editor opened, and
-`leftOut`, the readings the open check took from the draft. `turn` is its
+a `Guide`: the answers given so far, by shape, which of them an earlier
+check gave (`earlier`), the places it left out, the places that have joined
+it, and a cursor. Beside it the hook holds `past`, what the checks closed
+since the reference's editor opened leave the next one, and `leftOut`, the
+readings the checks took from the draft. `turn` is its
 pure `(state, event)` transition for what the user does, and `join` is the
 one for places that show under an open check. Each answers with the next
 guide and the edits of the places' texts and ticks. `heldStep` in
@@ -2705,6 +2838,7 @@ stateDiagram-v2
     Unfitted --> Done: Next
     Done --> Unfitted: Back, while text fits no step
     Done --> Character: Back
+    Done --> Character: Check all again
     Character --> Character: a place joins
     Unfitted --> Unfitted: a place joins
     Done --> Done: a place joins
@@ -2730,8 +2864,8 @@ stateDiagram-v2
   no tick (`ticks`): it gets the answers in its text, gets its whole text
   from them when it has none, and is never left out, so the tile of a
   shape that is no character names the boxes that still teach it. A box's
-  characters come from `box_characters`, asked once for each place and
-  characters' color (`useBoxCharacters.ts`); until they arrive the box
+  characters come from `box_characters`, asked once for each place, text
+  color, and tolerance (`useBoxCharacters.ts`); until they arrive the box
   waits like text still being read, and joins when they do. A box that
   shows no characters is asked nothing: no text fits it, and it has no tick
   to leave it out with, so it is never on the `Unfitted` stop. Each place
@@ -2760,18 +2894,22 @@ stateDiagram-v2
   about is ticked or kept once all its shapes have answers, and left out
   when one is no character. A tick the user changes afterward stays.
 - **A place joins once its text is read.** The guide names the places that
-  have joined in `seen`: the ones whose text was read when the check opened,
-  and each one since. A place that first shows under an open check, or
-  whose text the reader sends then, gets every answer that stands for its
-  shapes, as the turn that gave the answer would have written it (`join`,
-  which `useCharacterCheck.ts` runs after each render). Its text takes the
+  have joined in `seen`, each with the shapes it shows (`joinKey`): the ones
+  whose text was read when the check opened, and each one since. A place
+  that first shows under an open check, or whose text the reader sends
+  then, gets every answer that stands for its shapes, as the turn that gave
+  the answer would have written it (`join`, which `useCharacterCheck.ts` runs
+  after each render). Its text takes the
   answered characters, it is left out and remembered in `left` for a shape
   that is no character, and it is ticked or kept once all its shapes have
   answers. A reading that nothing would learn, since review leaves it out
   and the draft does not keep it, gets the text and keeps its keep. A place
   whose text the user typed keeps that text and is only left out. A place
   joins once, so a text or a tick the user changes afterward stays. One
-  that is gone, or being read again, leaves `seen` and joins anew.
+  that is gone, or being read again, leaves `seen` and joins anew, and so
+  does one that shows other shapes than it joined with: a box drawn after
+  another was deleted, which can have that box's ID, or a find that was
+  read again as other ink.
 - **Text that fits no step.** A place whose text has another number of
   characters than its picture has shapes joins no step. Once every one of
   its shapes has an answer, the answers are its text. One still left is the
@@ -2790,8 +2928,31 @@ stateDiagram-v2
   the button is let go. Each step has its own buttons
   (`CharacterCheck.tsx`), so that click lands on no button and answers for
   nothing.
-- Closing forgets the answers, so the next check asks from the start. The
-  texts and ticks they wrote stay with the boxes, the finds, and review.
+- **A check after an earlier one goes on from it.** Closing keeps the
+  answers, the places left out (`left`), and the places that joined in
+  `past`, with the numbers of the
+  search and the recording those places were finds and readings of. The
+  next check opens with those answers (`openGuide`, from `earlierOf`). A
+  place that was part of no earlier check joins as it opens and gets the
+  answers, so a find of a search made since has the answered characters in
+  its text, and is ticked when the answers cover all of it. A find of
+  another search than the closed check's, or a reading of another
+  recording, counts as one that never joined and was never left out, since
+  only its index is the same. A box that is deleted while the check is
+  closed leaves the places that joined (`boxes` in `heldStep`), so a box
+  drawn later joins anew though it has the deleted box's ID and shows the
+  same shapes. A place that did join stays as the user has it since. The
+  guide names the shapes the earlier answers cover in `earlier`, and such a
+  shape joins no step while its answer holds, so the steps ask only about shapes
+  nobody has answered for: the ones a new find or reading shows, the ones a
+  step the user skipped left, and the ones whose answer a text typed since
+  disagrees with. An answer the open check gives takes its shape out of
+  `earlier`, so the shape stays in its step for **Back**. `Done` says how
+  many characters have no step for that reason (`checkedEarlier`), and
+  **Check all again** there empties `earlier` and goes to the first step:
+  every character has its step again, with its answers standing, so the
+  user can change one or take back **Not a character**, which keeps the
+  places an earlier check left out for it again.
 - **A reading the draft keeps already** takes the check's edit on the draft
   too, so that saving learns what the check wrote (`editedReading`). Its
   kept text gets only the characters the edit changed, and the draft keeps
@@ -2805,15 +2966,16 @@ stateDiagram-v2
   ticked, and `leftOut` remembers the text the draft kept it with and
   review's tick; **It is a character**, or its tick on the `Unfitted` stop,
   puts it back with that text and that tick. A reading the draft never
-  kept stays off it. Closing
-  forgets `leftOut` with the answers, and a reading of another recording
+  kept stays off it. Closing the check
+  keeps `leftOut` for the next one, and a reading of another recording
   than the one `leftOut` names is not in it.
-- Closing moves the answers into `past`, which only says what the user has
-  confirmed. The characters nobody has confirmed (`unconfirmed`) are the
+- The answers that stand, the open check's or else the ones in `past`
+  (`answersOf`), also say what the user has confirmed. The characters
+  nobody has confirmed (`unconfirmed`) are the
   ones a reference saved next would learn from a text reader's guess, a box
   that is still `guessed` or one of the same `savedReadings` with the
   reader's text, for a
-  shape that neither an answer, open or past, nor a text the user typed
+  shape that neither a standing answer nor a text the user typed
   gives that character. A guessed box that shows no characters counts for
   none, since no answer could confirm it. While there are any, the editor
   offers **Check characters** under **Not confirmed yet**, above
@@ -2849,6 +3011,59 @@ on the next render (`settle`) or the next answer:
   none of whose places is left.
 - **No places at all.** The check is `Done` and says there is nothing to
   check.
+
+### Contrast tolerance
+
+A reference that finds its characters by contrast takes its tolerance from
+its samples, as [Setup app](Setup-app#contrast-tolerance) describes. The
+page keeps the draft's tolerance at the owner's answer
+(`apps/setup/src/lib/useContrastTolerance.ts`, used by
+`useReferenceTeaching.ts`). Its state is the key the reference asks under
+now (`fitKey`), which names the region, the samples, and the tolerance, or
+no key at all. The owner keeps nothing for it; each request is one
+`contrast_tolerance` command.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Resting
+    Resting --> Asking: a sample is typed, kept, or changed, or the region moves, and a quarter of a second passes
+    Asking --> Settled: the answer is the tolerance asked about
+    Asking --> Asking: the answer is another tolerance, which the draft takes and asks about
+    Asking --> Asking: a sample or the region changes, which asks under a new key
+    Asking --> Unanswered: the request fails
+    Settled --> Asking: a sample or the region changes
+    Unanswered --> Asking: a sample or the region changes
+    Asking --> Resting: a text color is picked, a recording starts, or the editor closes
+    Settled --> Resting: a text color is picked, a recording starts, or the editor closes
+    Unanswered --> Resting: a text color is picked, a recording starts, or the editor closes
+```
+
+- **Resting** asks nothing: no reference is taught, it has no sample to
+  learn yet, it has a text color, whose tolerance is the user's, or the
+  capture holds a recording, which records and goes on with the tolerance it
+  started with. Discarding the recording, or saving and leaving the editor,
+  ends that wait.
+- **Asking** waits a quarter of a second under the key and then has a
+  request out for it. A change within the wait starts it again under the
+  new key, so a label that is being typed asks once. The owner answers the
+  tolerance asked about while the reference learns every sample with it, so
+  an answer that changes the tolerance is followed by one more request,
+  which settles.
+- **Settled** has the tolerance the owner chose, and asks again only under a
+  new key.
+- **Unanswered** is a failed request, such as for a box on a screenshot of
+  another window size. The tolerance stays, the failure is logged, and the
+  reference's own messages say what is wrong with the sample: the box's row,
+  the character check, and the save. A change to a sample or the region asks
+  again.
+- An answer sets the tolerance only under the key the reference asks under
+  now (`fitArrived`). One that arrives after a sample changed, a text color
+  was picked, a recording started, or the editor closed is dropped, since
+  each of those changes the key or leaves none.
+- Picking a text color for a reference that has none, or removing it,
+  starts the tolerance at 40 (`withTextColor`), since the two ways measure
+  different distances. One text color in place of another keeps the
+  tolerance.
 
 ### Bar detection
 
@@ -3003,7 +3218,7 @@ ask. **Kept** answers every ask about that reference from memory, a few for
 each edit in the editor. A reference is kept only when every sample's
 picture could be read, so one that is missing a picture is read again on
 each ask and learned once the picture is back. It keeps the pictures, not a
-reader learned from them: the color and tolerance being taught decide what
+reader learned from them: the text color and tolerance being taught decide what
 the samples teach, so each ask learns them again. `Owner::write_app` empties
 it before any existing application is written or removed, whether that works
 or fails, and keeping another reference replaces it. A new application, saved

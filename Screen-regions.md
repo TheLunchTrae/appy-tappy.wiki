@@ -26,7 +26,7 @@ give the same answer on every system. Only a number allocates as it reads: a
 byte for each pixel of its region, for which of them are ink.
 
 - **Number** reads digits, a decimal point, and a minus sign, with a reference
-  of the application's: the characters' color and tolerance, and pictures
+  of the application's: how it finds its characters, and pictures
   labeled with the text they show, such as `0123456789.%`, from which it
   learns each character's shape. Several values read with one reference, and
   each says whether only the whole part counts: a whole value ends the number
@@ -37,8 +37,8 @@ byte for each pixel of its region, for which of them are ink.
   skipped between groups of three digits, so `1,234,567` reads as 1234567. Any
   other character ends the number, so `12/50` reads as 12, and so does a `,`
   that is not followed by exactly three digits, so `12,5` reads as 12 rather
-  than guessing that the `,` is a decimal point. A read finds the ink (pixels
-  near the text color) once, as `digits::Ink`, splits it into characters at
+  than guessing that the `,` is a decimal point. A read finds the ink once, as `digits::Ink`
+  ([Ink](#ink) says which pixels it is), splits it into characters at
   blank columns, and scales each one to a fixed grid by the height of the
   text line. The text line is the band of rows with the most ink, so a stray
   speck elsewhere in the region does not throw it off. Each character takes
@@ -47,10 +47,10 @@ byte for each pixel of its region, for which of them are ink.
   read rather than being guessed, unless the number has already ended, as in
   the "HP" of "37% HP", and a read that fails
   [says at which stage](#why-a-number-is-not-read). It does not read rotated
-  text, characters that touch, or text on a background that shares the
-  text's color; those need a different check. A character drawn as marks
+  text, characters that touch, or text whose background the reference cannot
+  tell it from; those need a different check. A character drawn as marks
   with blank columns between them, as some fonts draw `%`, is one character
-  for each mark. A value may name the characters it reads, `characters` in
+  for each mark. A value may name the characters it needs, `characters` in
   its check, and then takes its number from its reference's glyphs for them
   alone: a shape takes the closest of those glyphs first, so a value of
   digits cannot read a `0` as the `O` its font also has. A digit the value
@@ -92,6 +92,39 @@ byte for each pixel of its region, for which of them are ink.
   of kept pixel indexes once, when the check loads, so a read walks the runs
   without testing each pixel.
 
+### Ink
+
+A game draws text in more than one color: a gradient, an outline, a number
+that turns red when it is low. So a reference finds its characters by
+contrast with what is behind them rather than by one color
+(`InkRule::Contrast` in `screen/digits/ink.rs`). Such a reference is given
+a region together with the pixels around it, one on each side
+(`InkRule::reads`): `SavedValue::at` places a number there, so the capture
+copies them, and the setup app cuts its samples the same way
+(`DigitReader::cut`). Those outermost pixels are the background and never
+ink: the background is their median red, median green, and median blue. So
+a region may be as tight as its text, even where a character fills it edge
+to edge, and text beside the region does not change the background while it
+covers less than half of the pixels around. On a side at the window's edge
+there is no pixel past the region, and the region's own outermost pixels
+stand in. A pixel inside is ink when its red, green, or blue is more than
+the reference's tolerance from the background's. The same rule finds a fill,
+an outline, and a shadow, in any colors, and a number over a plain or gently
+shaded panel.
+
+The tolerance is the reference's saved `tolerance`. The setup app chooses it
+from the reference's samples, as
+[Setup app](Setup-app#contrast-tolerance) describes, so a read does no
+more than count the colors around the region and compare each pixel:
+integers only, with no allocation beyond the ink itself, and the same answer
+for the same pixels.
+
+Contrast needs a background that is nearly one color around the region.
+Text over a scene that shows through takes a text color instead, the
+reference's optional `ink` (`InkRule::Color`): a pixel is then ink when its
+red, green, and blue are each within the tolerance of that color, whatever
+the background.
+
 ### Matching
 
 An application that scales its interface, or centers a number whose width
@@ -113,13 +146,28 @@ tests draw text as a game does, bold with an outline and anti-aliased at any
 fraction of a pixel (`screen/digits/drawn.rs`), and read it at any
 fraction and at other sizes from three labeled pictures.
 
-Two limits follow from the grid. Where the text line is less than 16 pixels tall, a
-cell is smaller than a pixel, so a moved edge is more than a cell and the
-reference needs more labeled pictures. And the grid is scaled by the text
-line's height, which is that of the characters the region shows: a
-character that reaches above or below the digits, such as a `,`, makes the
-line taller and every shape beside it another, so the reference learns the
-digits again from pictures that show it.
+Three limits follow from the grid. Where the text line is less than 16
+pixels tall, a cell is smaller than a pixel, so a moved edge is more than a
+cell and the reference needs more labeled pictures. The grid is scaled by
+the text line's height, which is that of the characters the region shows:
+a character that reaches above or below the digits, such as a `,`, makes
+the line taller and every shape beside it another, so the reference learns
+the digits again from pictures that show it. A match forgives an edge that
+moved by a cell on either side, so a hole or stroke no more than about two
+cells wide, an eighth of the line's height, does not tell two characters
+apart. A bold font's outline counts as ink by contrast, which leaves the
+holes of `0`, `6`, `8`, and `9` that narrow: the learned shapes of two
+digits then match each other, and a read can take one digit for another.
+Such text takes a text color, the color inside its characters, so the
+outline is not ink.
+
+A reference reads each size it learned. At another size a character's
+strokes can land more than a cell from the learned shape's, and the read
+then fails rather than take the closest character on trust. So a font that
+an application shows at several sizes is taught at each:
+[Find more like it](References#find-more-like-it) lists the text of
+every size on a screenshot, and the pictures of each size add its shapes to
+the reference.
 
 ### Why a number is not read
 
@@ -127,7 +175,8 @@ A read fails at one of five stages, `ReadError` in `screen/digits.rs`, and
 its message says which, in the same words in the setup app and in the
 runtime's log:
 
-- **No ink.** No pixel in the region has the characters' color.
+- **No ink.** No pixel in the region stands out from its background, or has
+  the reference's text color.
 - **Too many characters.** The region holds more than 24.
 - **An unlearned shape.** A character matched no learned shape. The message
   shows every character the read made out, with a `?` for each unlearned
