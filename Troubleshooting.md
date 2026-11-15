@@ -41,8 +41,8 @@ Check these in order:
 5. **Does the value read?** Turn on the [overlay](Applications#overlay) to
    see what AppyTappy reads, or look at the Values page while the application
    runs. At a size the value wasn't drawn at, it reads as
-   [Window size](Values#window-size) describes, and the log says why a
-   value doesn't read there. A value also reads only while its window shows:
+   [Window size](Values#window-size) describes, and the Values page and
+   the log say why a value doesn't read there. A value also reads only while its window shows:
    while the window is minimized, AppyTappy waits, and reads the values again
    when it shows.
 6. **Did it already run?** An automation runs once each time its condition
@@ -117,7 +117,10 @@ The reasons a number has no reading:
   it a little differently this time: draw a [box](References#boxes) around
   this reading on a screenshot, or [record](References#record-readings)
   the region until it reads. If it is another character, the reference hasn't
-  learned the one shown: draw a box around a reading with it.
+  learned the one shown: draw a box around a reading with it. If the number
+  reads over one background and not over another, and its characters have
+  an outline or a shadow, give the reference a
+  [text color](References#text-color).
   [What a reference can't learn](References#what-a-reference-cant-learn)
   lists the characters no box teaches.
 - **The value leaves out a character its number holds.** The message shows

@@ -102,7 +102,22 @@ it was about has gone. Fifteen guards drop such stale messages:
   answer depends on: the region, the samples, and the tolerance
   (`fitKey` in `apps/setup/src/lib/useContrastTolerance.ts`). An answer
   under another key than the reference asks under now is dropped
-  (`fitArrived`).
+  (`fitArrived`), and settles nothing (`fitSettles`).
+- **Unlearned sample keys.** The
+  [saved pictures a reference can't learn](#saved-pictures-a-reference-cant-learn)
+  are asked for under a key made of the saved reference, the text color,
+  the tolerance, the pictures left out, how it is saved, and its saved
+  pictures' file names (`unlearnedKey` in
+  `apps/setup/src/lib/useUnlearned.ts`). An answer under another key than
+  the editor asks under now is not shown (`unlearnedArrived`), and a
+  picture fetched for one is dropped when it arrives (`cropArrived`).
+- **Reading risk keys.** The [reading risks](#reading-risks)
+  of a reference being taught are asked for under a key made of its whole
+  spec: the region, the samples, the text color, and the tolerance
+  (`riskKey` in `apps/setup/src/lib/useReadingRisks.ts`). An answer under
+  another key than the reference asks under now is not shown
+  (`risksArrived`), and a change of key clears the answer, so one for a
+  reference saved again under the same ID never shows.
 - **Pointer IDs.** A region drag keeps the ID of the pointer that started it
   (`apps/setup/src/lib/drag.ts`). A move, a release, a cancel, or a failed
   capture of any other pointer is dropped, and so is every event but a press
@@ -1423,7 +1438,8 @@ stateDiagram-v2
   files but not kept to read with (`Owner::go_live`), so it is tried again
   once the capture runs. A saved reference with no box and no recording
   saves its name, text color, and tolerance with its samples
-  as they are (`save_reference_settings`), which needs no screenshot;
+  as they are but for the ones left out (`save_reference_settings`), which
+  needs no screenshot;
   teaching it more needs a box on a screenshot.
 
 ### Click target tries
@@ -2213,6 +2229,14 @@ The zoom of the view (`apps/setup/src/components/ZoomView.tsx`) is one number
 kept beside the machine: 1 shows the whole screenshot. It goes back to 1 when
 the live view shows or a screenshot of another size does. It changes only the
 size the screenshot shows at, so a drag goes on through a zoom or a scroll.
+A drag with the right or the middle button pans instead (`panStart`,
+`panMove`, and `panEnd` in `apps/setup/src/lib/zoom.ts`): the view holds that
+pointer, so the surface never hears its press or its moves, and moves of any
+other pointer change nothing. The pan ends when its pointer is let go,
+cancelled, or loses the hold, and when a move comes with neither the right
+nor the middle button down, which is how a button let go while another stays
+down shows. A pan with the right button turns off the next context menu,
+wherever it opens, until the next press.
 
 ### Draft screenshot pixels
 
@@ -2769,11 +2793,19 @@ stateDiagram-v2
   carries the text color and tolerance its ink was last cut with
   (`read_with`).
 - The UI keeps each find's tick, its text, and whether the user typed it
-  (`useFound`) until a new search or a dismissal; a reread keeps them. A find
-  starts unticked. It is listed when its text may show only characters the
-  value the reference is taught for needs, a lookalike digit counted as its
-  digit (`fitsNeeds`), or
-  while it is being read or the user typed it. Answers to a search the user
+  (`useFound`) until a new search or a dismissal; a reread keeps them.
+  **Add** and **Not these** also pass over the finds not added, ticked or
+  not and listed or not: the UI keeps their regions by screenshot, with the
+  text color each was read with (`passOver`), and each later search on that
+  screenshot with that text color sends them (`skippedOn`), so the owner
+  leaves out a find at exactly such a region and the list reaches finds it
+  hasn't offered. The owner counts the finds it left out that way
+  (`passed`), and **Show them again** forgets the screenshot's and searches
+  again from the box the shown search started from (`searchSkipped`).
+  Closing the reference editor forgets them all (`reset`). A find starts
+  unticked. It is listed when its text may show only characters the value
+  the reference is taught for needs, a lookalike digit counted as its digit
+  (`fitsNeeds`), or while it is being read or the user typed it. Answers to a search the user
   moved on from are ignored by the UI's turn and, for pictures, by the
   search's number. A reread also starts a new turn, so the search's state as it
   was read before the reread does not put the finds back and end the wait for
@@ -3046,9 +3078,9 @@ stateDiagram-v2
 - **Asking** waits a quarter of a second under the key and then has a
   request out for it. A change within the wait starts it again under the
   new key, so a label that is being typed asks once. The owner answers the
-  tolerance asked about while the reference learns every sample with it, so
-  an answer that changes the tolerance is followed by one more request,
-  which settles.
+  tolerance asked about while no other learns more of the samples, so an
+  answer that changes the tolerance is followed by one more request, which
+  settles.
 - **Settled** has the tolerance the owner chose, and asks again only under a
   new key.
 - **Unanswered** is a failed request, such as for a box on a screenshot of
@@ -3056,6 +3088,12 @@ stateDiagram-v2
   reference's own messages say what is wrong with the sample: the box's row,
   the character check, and the save. A change to a sample or the region asks
   again.
+- **Settled** is what the page tells the [reading risks
+  check](#reading-risks), which waits for it, so it asks about the
+  tolerance the reference keeps (`fitSettles`). A key that names no fit,
+  such as one with a text color, counts as settled. Each new key starts
+  unsettled, even a key the page settled before, since a reference saved
+  again keeps its ID and so its key.
 - An answer sets the tolerance only under the key the reference asks under
   now (`fitArrived`). One that arrives after a sample changed, a text color
   was picked, a recording started, or the editor closed is dropped, since
@@ -3064,6 +3102,114 @@ stateDiagram-v2
   starts the tolerance at 40 (`withTextColor`), since the two ways measure
   different distances. One text color in place of another keeps the
   tolerance.
+
+### Reading risks
+
+The reference editor warns about what may keep the reference from reading
+as its samples do: two learned characters it may read as each other, as
+[Setup app](Setup-app#look-alike-characters) describes, and an outline or
+a shadow its tolerance leaves out, as
+[Hidden outlines](Setup-app#hidden-outlines) describes
+(`apps/setup/src/lib/useReadingRisks.ts`, used by
+`useReferenceTeaching.ts`). Its state is the key the reference asks under
+now (`riskKey`), or none, and the last answer with the key it was asked
+under. The owner keeps nothing for it; each request is one `reading_risks`
+command, which teaches the reference, compares its shapes, and looks at its
+samples.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Resting
+    Resting --> Asking: the reference builds, its tolerance is fitted, and a quarter of a second passes
+    Asking --> Shown: the answer arrives under the key asked
+    Asking --> Asking: a sample, the region, the text color, or the tolerance changes
+    Asking --> Unanswered: the request fails
+    Shown --> Asking: a sample, the region, the text color, or the tolerance changes
+    Unanswered --> Asking: a sample, the region, the text color, or the tolerance changes
+    Asking --> Resting: the reference no longer builds, its tolerance is being fitted, or the editor closes
+    Shown --> Resting: the reference no longer builds, its tolerance is being fitted, or the editor closes
+    Unanswered --> Resting: the reference no longer builds, its tolerance is being fitted, or the editor closes
+```
+
+- **Resting** asks nothing and warns about nothing: no reference is taught,
+  what it is taught from does not build, which the boxes and the save say,
+  or a reference found by contrast waits for its
+  [contrast tolerance](#contrast-tolerance) to settle, since the fit would
+  change the key and drop the answer.
+- **Asking** waits a quarter of a second under the key and then has a
+  request out for it. It shows no warning: each change of the key drops the
+  last answer (`risksArrived`, and the effect's cleanup clears it), so the
+  warning goes while a label is typed and comes back once the answer for the
+  new text arrives. A closed editor that opens again on the same key asks
+  afresh, since a reference saved again keeps its ID and so its key.
+- **Shown** warns about the pairs of the answer with a character the value
+  needs, or about every pair when it needs none (`neededPairs`). A reference
+  made or edited by itself takes the characters that the values reading with
+  it need between them (`readersNeed`), and every pair when one of them needs
+  none or none reads with it. It warns about no pair when none is left. It
+  also warns when the answer says the tolerance leaves an outline or a
+  shadow out, whatever the value needs.
+- **Unanswered** is a failed request. The failure is logged and no warning
+  shows; the reference's own messages say what is wrong with its samples.
+
+### Saved pictures a reference can't learn
+
+The reference editor lists the saved samples that the reference can't learn
+with the text color and tolerance it has now, as
+[Setup app](Setup-app#saved-pictures-a-reference-cant-learn) describes
+(`apps/setup/src/lib/useUnlearned.ts`, used by `useReferenceTeaching.ts`).
+Its state is the key the editor asks under now (`unlearnedKey`), or none,
+the last answer with the key it was asked under, and the pictures fetched
+for that key. The draft holds the samples the user left out (`dropped`).
+The owner keeps nothing for it; each request is one `unlearned_samples`
+command, and one `sample_picture` command for each sample it names.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Resting
+    Resting --> Asking: a saved reference builds, its tolerance is fitted, and a quarter of a second passes
+    Asking --> Shown: the answer arrives under the key asked
+    Asking --> Asking: the text color, the tolerance, or the pictures left out change
+    Asking --> Unanswered: the request fails
+    Shown --> Asking: the text color, the tolerance, or the pictures left out change, or the tolerance is fitted again
+    Unanswered --> Asking: the text color, the tolerance, or the pictures left out change
+    Asking --> Resting: the reference no longer builds or the editor closes
+    Shown --> Resting: the reference no longer builds or the editor closes
+    Unanswered --> Resting: the reference no longer builds or the editor closes
+```
+
+- **Resting** asks nothing and lists nothing: no editor is open, the
+  reference is new, or what it saves does not build.
+- **Asking** waits a quarter of a second under the key and then has a
+  request out for it. A reference taught by contrast asks once its
+  [contrast tolerance](#contrast-tolerance) is settled, so it is judged with
+  the tolerance it keeps; one that saves its settings alone does not wait,
+  since the owner fits its tolerance for the answer. An answer shows only
+  under the key it was asked under (`unlearnedArrived`), so the list is
+  empty while a new key asks. The boxes and readings the draft adds are not
+  in the key: the reference learns its saved samples before them. Typing a
+  label therefore keeps the list while the tolerance is fitted again, and
+  the ask that follows answers under the same key unless the fit changed
+  the tolerance.
+- **Shown** lists the samples of the answer, each with its picture once it
+  arrives, or nothing when the reference learns every saved sample. With a
+  sample listed, the trial fails and names it, and **Save reference** waits
+  with a note (`referenceSave`). A picture that arrives for a key the
+  editor no longer asks under is dropped (`cropArrived`), so it never
+  replaces the pictures of the rows that show.
+  **Remove** adds it to the draft's `dropped`, which changes the key and
+  asks again; the owner then judges the samples that are left. **Put back**
+  empties `dropped`.
+- **Unanswered** is a failed request, such as for a reference that was
+  deleted. The failure is logged and nothing is listed; the trial and the
+  save say what is wrong, and a learn error on a saved sample says where
+  the picture is removed.
+- The samples left out end with the editor: opening it on a reference and
+  leaving it clear `dropped` (`toReference`, `fromReference`), and a save
+  writes the reference without them and closes the editor. A
+  [draft](Setup-app#drafts) kept with the editor open keeps them, by
+  picture file name, and resumes with none left out when the reference's
+  saved samples changed since (`refreshedDraft`).
 
 ### Bar detection
 

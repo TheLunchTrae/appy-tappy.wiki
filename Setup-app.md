@@ -24,7 +24,7 @@ This page covers what the user guide leaves out.
   `explain_reading`, and `window_size` answer nothing, `edit_value` saves
   what names no screenshot, and `save_reference_settings` saves a saved
   reference's name, text color, and tolerance with its samples as they
-  are. `set_characters` and `save_reference` learn from a
+  are, but for the ones the editor left out. `set_characters` and `save_reference` learn from a
   region on a screenshot, so they need a session that has one. The
   anti-cheat products the look found show above the stage, and so does a
   window taken only as the fallback. When the window closes, the editor
@@ -112,7 +112,9 @@ This page covers what the user guide leaves out.
   which belongs to screenshots of one size. `RegionSurface` reads the pointer
   against the picture's box on the page at each pointer event, and again when
   a scroll or a zoom moves the picture under a pointer that stays still, so
-  the zoom, the scroll, and the window's size are no state of the drag. The
+  the zoom, the scroll, and the window's size are no state of the drag. A
+  drag with the right or the middle button pans the view, which holds that
+  pointer and keeps its press from the surface and its menu from opening. The
   region's outline, its label, and the dim around it are drawn by `Marquee`,
   outside the box. A corner takes presses 12 pixels out from the box and up
   to 4 into it, less into a small box, which keeps 8 pixels each way, or all
@@ -680,9 +682,16 @@ blobs is most of the work, so the other sizes add little. A
 recording of the whole window joins runs the same way, for the sizes of its
 examples, smallest first.
 
-A run that touches neither the region nor a find added already is a find.
-Finds of the sample's size come first, then each other size from the one
-nearest the sample's, and each size's go top to bottom, then left to right.
+A run that touches neither the region nor a find added already is a find,
+unless an earlier search on the screenshot offered a find at the same
+region, margin included, and the user didn't add it (`passed`). Only that
+exact region is skipped, so text inside a large find the user passed over,
+such as part of the scene, is still found, and the search counts the finds
+it skipped that way. A find's region follows the
+sizes and ink the sample gives, so a search from another box can offer a
+passed-over find again at a slightly other region. Finds of the sample's
+size come first, then each other size from the one nearest the sample's,
+and each size's go top to bottom, then left to right.
 The first 12 (`MAX_FOUND`) are kept with a margin of a quarter of their
 size, each of another size with how tall its characters are, and the rest
 are counted. A reference reads best at the sizes it learned
@@ -719,13 +728,18 @@ learns every sample it has, saved, labeled, or recorded, so each splits into
 as many characters as its text has. The reference keeps the tolerance it has
 while that holds, so a reference that reads keeps reading the same way. When
 it cannot learn a sample, the owner tries the tolerances from 0 to 252 in
-steps of 4, and takes the middle of the longest run of them that every
-sample reads with, the lower run when two are as long. The middle leaves the
+steps of 4, and takes the middle of the longest run of them that the most
+samples read with, the lower run when two are as long. The middle leaves the
 most room on both sides: toward a tolerance so low that shading in the
 background counts as ink, and toward one so high that a character's
-anti-aliased edge counts as background. When no tolerance reads every
-sample, the reference keeps the one it has, and the save or the character
-check names the sample that fails.
+anti-aliased edge counts as background. The owner counts the samples a
+tolerance reads as a save learns them, in order and each on the ones before
+it that worked. A sample that no tolerance reads, such as a box whose text
+is half typed or a saved picture cut for a text color, therefore leaves the
+others the tolerance they read with: the reference keeps the one it has
+when no other reads more samples. The save, the character check, or the
+[saved pictures the reference can't learn](#saved-pictures-a-reference-cant-learn)
+name the sample that fails.
 
 The page asks once a sample, the region, or the tolerance of the draft
 changed and then rested for a quarter of a second, so a label asks when it
@@ -741,6 +755,126 @@ a distance from another color; one text color in place of another keeps
 it. A saved reference with no box has no samples in the draft to ask
 about, so `save_reference_settings` chooses the tolerance the same way,
 from the saved samples, when it saves the reference without a text color.
+
+### Saved pictures a reference can't learn
+
+A reference learns its saved samples again on each save and each trial,
+with the text color and tolerance of the draft, before its boxes and kept
+readings (`CharactersSpec::learn`, `saved::reader`). A save writes only
+what `saved::reader` learned from the very bytes it writes. A sample stops
+teaching the reference when the draft
+finds the characters another way: with another text color or tolerance, or
+by contrast where the sample was cut for a text color and so has no
+background around its text. A picture that is missing from the
+application's folder teaches nothing either. The user sees no screenshot
+or box for such a sample, so the editor shows it
+([Saved pictures it can't learn](References#saved-pictures-it-cant-learn)).
+
+The page asks which saved samples fail (`unlearned_samples`, `useUnlearned`
+in `lib/useUnlearned.ts`) and fetches each one's picture
+(`sample_picture`). The owner learns the saved samples in order and leaves
+out each one that fails, so the ones after it are judged on the ones that
+worked (`SavedReference::unlearned`): a reference without the samples it
+names learns every sample it keeps. It judges with the tolerance the save
+uses, which `SavingKind` names: the draft's for a reference taught from a
+box or a reading, and for settings alone the one `save_reference_settings`
+fits to the saved samples.
+[Saved pictures a reference can't learn](State-machines#saved-pictures-a-reference-cant-learn)
+has the states.
+
+**Remove** adds the sample's picture file name to the draft's `dropped`
+list, which goes with every spec the editor sends (`CharactersSpec.dropped`,
+`ReferenceSettingsSpec.dropped`). The owner leaves those samples out before
+it learns, fits, or judges anything (`SavedReference::without`), and a save
+writes the reference without them; the store then removes the pictures the
+file no longer names. A new sample takes the lowest number no kept sample
+has, so it can take a removed picture's file name, and its picture replaces
+that file. A reference left with no sample is refused, as a new one with no
+label is. The draft keeps `dropped` only while the editor is open on that
+reference: opening and leaving the editor clear it.
+
+Every `CharactersSpec` is taught in the reference's own editor, so a learn
+error on a saved sample there points at the list and names no reference to
+open (`SpecError::SavedLearn`, and `SpecError::MissingPicture` for a
+picture that is gone). An error on a box or a reading the draft adds stays
+the box's own (`SpecError::Learn`). A value that reads with the reference
+names it and says to edit it (`SpecError::ReferenceLearn`,
+`SpecError::MissingSample`, from `sample_problem_of`), since the value's
+reference picker offers **Edit** for it. While the answer lists a sample,
+**Save reference** waits and says so (`referenceSave` in
+`lib/teaching.ts`), so settings alone, which no trial judges, are not sent
+to be refused. The answer marks a sample whose picture is missing
+(`UnlearnedSample.missing`), and the list suggests another text color only
+for a sample that one could help.
+
+A draft resumed with the editor open goes on from the reference as it is
+saved now. When its samples are not the ones the draft copied, the draft's
+`dropped` is cleared (`refreshedDraft` in `lib/captureDraft.ts`): a file
+name it holds could name a picture saved since.
+
+The owner decisions behind this:
+
+- Listing only the samples that fail keeps the editor as it is for a
+  reference that learns everything. Listing every saved sample was weighed
+  and left out: a recorded reference has many, and the ones that learn need
+  no action.
+- The user removes a sample; a save never drops one on its own, since that
+  would lose characters the user taught without saying so.
+- The samples stay cut as they were saved. Cutting every sample with room
+  around it would let more of them learn by contrast, but not one whose
+  characters count differently, such as a percent sign that is one mark by
+  contrast and three in its text color.
+
+### Look-alike characters
+
+Two learned characters whose shapes match each other, as a reading matches
+a shape (`DigitReader::lookalikes`), are characters the runtime can read as
+each other. Bold text with a thick outline does this by contrast, since the
+outline counts as part of each character and closes the holes in `0`, `6`,
+`8`, and `9`; with a text color only the fill counts. The page asks the
+owner for the pairs of the reference it teaches once its samples rest for a
+quarter of a second (`reading_risks`, `useReadingRisks` in
+`lib/useReadingRisks.ts`), and the editor warns about the pairs with a
+character the value needs, or about every pair when it needs none
+(`neededPairs`). A pair with only one needed character is still a risk: a
+read takes a shown letter or symbol the value doesn't need for a kept
+lookalike, and fails on a left-out digit that is closer. A reference made
+by itself takes what the values that read with it need (`readersNeed`). A
+reference found by contrast asks once its tolerance is fitted, since the fit
+changes the spec.
+[Reading risks](State-machines#reading-risks) has its
+states. Only the setup app checks this, so the runtime is unchanged.
+
+### Hidden outlines
+
+By contrast, a tone of the text counts as ink only where it is further from
+the background than the tolerance. An outline or a shadow that is nearer
+than that in every sample is left out of the shapes the reference learns:
+black around white digits on dark blue, say. The
+[contrast tolerance](#contrast-tolerance) settles there readily, since it
+is where touching outlines stop joining the characters. Such a reference
+reads over that background and over others that hide the outline. Over a
+background further from the outline, the outline is ink, the characters are
+thicker or touch, and no shape matches, so a number that reads in setup
+stops reading when the application changes what is behind it.
+
+The same `reading_risks` answer says whether the reference does this
+(`hides_a_tone` in `check_spec/contrast.rs`), and the editor warns and
+points to a text color, which counts the fill alone over any background. A
+sample hides a tone when enough of the pixels inside its border are not
+characters at the reference's tolerance and have a color that neither its
+background nor its characters account for; `hides_a_tone` documents the
+test and the constants that set its limits. The sample's border is its
+background, so a gradient, grain, or a panel's line behind the text is not
+a tone of the text, and an anti-aliased edge blends the background and the
+characters, so it is not one either.
+
+The warning says the outline can count over another background, not that
+it does, because the check sees only the samples. It finds no outline whose
+red, green, and blue each lie between the background's and the characters',
+which looks like an anti-aliased edge, none that reaches the sample's
+border, and none that is the background's own color. It does not look at a
+reference with a text color.
 
 ### Checking characters
 
@@ -838,9 +972,15 @@ operating system's OCR. Only its recognition model loads: the region holds one
 line, so there is no text to find first. It runs on a thread of its own, because
 a read takes tens of milliseconds and the owner answers the UI in microseconds,
 and only for new readings, a few times a recording. It gets each reading's ink
-as black text on white with a margin, whatever the application's colors,
+as black text on white, whatever the application's colors,
 cut to the rows the number reader takes as the line of text
-(`Ink::line`) and the nearest mark on each side of them (`recording/ink.rs`).
+(`Ink::line`) and the nearest mark on each side of them (`recording/ink.rs`),
+with two pixels of white around it. The model takes a line cut close to its
+text, as the lines it learned from are, and scales it to its input height.
+White before the first character wider than about a fifth of the line's height
+makes it drop or double that character, so `98.6%` reads as `8.6%`; white
+above and below shrinks the text it sees; and ink that touches an edge reads
+worse. Two pixels keep the ink off the edges at every text height.
 A mark is a short block of inked rows, such as the dot of an i or an accent
 that the text reader needs to tell letters apart: no taller than half the
 letters' height, with at most a quarter of their height of blank rows, and at
@@ -862,6 +1002,18 @@ load, recording still works and each reading says why, for the user to type
 its text. For a development build, `mise run ocr:model` downloads it, checks
 it against the hash pinned in `.config/mise/conf.d/installer.toml`, and copies
 it beside the debug build.
+
+The reader's guesses are tested with that model: a test in `recording/ocr.rs`
+reads each row of `tests/fixtures/readings.png`, a region as a recording crops
+it, and expects the exact text. The rows are numbers whose first character a
+wider margin drops or doubles, a single character, letters with a dot and a
+descender, dark text on light, and small text. The tasks that run the setup
+app's tests depend on `ocr:model`, which downloads the model when it is
+missing, and the test fails without it. The test looks for the model in
+`apps/setup/src-tauri/models`, or where `APPYTAPPY_TEXT_READER_MODEL` says,
+which the [mutation lanes](Rust-standards#mutation-testing) set. The root
+manifest optimizes the crates that run the model in debug builds too, where a
+line otherwise takes most of a second to read.
 
 ## Window matching
 

@@ -123,6 +123,21 @@ list without the choices; edit the value to change it.
   it learned that the value does not need show below them. They are fine to
   keep: another value in the same font can need them.
 
+When two characters look so alike in what the reference learned that it may
+read one as the other, and the value needs at least one of them, a warning
+under **Characters it knows** names them. On the References page, it goes by
+what the values that read with the reference need. By contrast, this happens
+most with bold text that has a thick outline: give it a
+[text color](#text-color). With a text color, lower the **Tolerance**, or
+pick the color again from the middle of a character.
+
+A second warning there says that an outline or a shadow around the
+characters is close to the background color in what the reference learned
+from, so it isn't part of the shapes it learned. Over a background of
+another color it can count, and the number won't read, as when a game goes
+from one level or scene to the next: give the reference a
+[text color](#text-color), so only the inside of the characters counts.
+
 AppyTappy learns a character from a box, found text you add, or a kept
 reading, never because a value needs it. A reference you make or edit from
 the References page is taught for no value, so nothing shows as missing
@@ -186,8 +201,14 @@ finds whose characters are about as tall as the text in it; a comma or a
 mark below them does not count. Text with characters under 8 pixels tall is
 found only when the text in the box is that small too, and anything taller
 than a quarter of the screenshot is not taken for text. One search
-lists at most 12 finds; add those, then select **Find more like it** again, and
-it lists the rest, leaving out what you added.
+lists at most 12 finds. Add the ones you want, then select
+**Find more like it** again, and it lists the rest: it leaves out what you
+added, and every find an earlier list on that screenshot had that you
+didn't add, including the lists you closed with **Not these** and the finds
+it skipped for showing characters the reference does not need. A list that
+leaves some out says how many; select **Show them again** to see them.
+A search with another text color than the one they were read with offers
+them too, and closing the reference editor forgets them.
 
 ## Check characters one at a time
 
@@ -358,16 +379,26 @@ back to finding the characters by contrast. A box that was drawn while the
 reference had a text color needs a little room around its text for that. If
 the reference then can't learn a box, draw it again. A saved picture whose
 text touches its edge can't be learned by contrast either, and has no box to
-draw again: put the text color back, or teach the reference afresh from new
-boxes or readings.
+draw again: put the text color back, or
+[remove the picture](#saved-pictures-it-cant-learn).
 
-An outline usually reads by contrast, but a thick one around bold text
-can't. When AppyTappy finds the characters by contrast, the outline counts as
+An outline reads by contrast while the background behind the number stays
+much the same. Where the background changes, the outline counts as part of
+each character over one background and blends into another, so the
+characters change shape and the number stops reading: give such text a text
+color. The editor warns under
+[**Characters it knows**](#what-it-has-learned) when the boxes and readings
+the reference learned from leave an outline or a shadow out.
+
+A thick outline around bold text can't be read by contrast over any
+background. When AppyTappy finds the characters by contrast, the outline counts as
 part of each character, so the strokes are thicker, the holes in `0`, `6`,
 `8`, and `9` are small, and the reference can read one of them as another,
 such as `0` as `8`. Give such text a text color: pick the color inside a
 character, not on its outline, so that only the inside counts and the
-reference tells the digits apart. Without a text color, draw each box and the
+reference tells the digits apart. The editor warns about this under
+[**Characters it knows**](#what-it-has-learned). Without a text color, draw
+each box and the
 value's region around the whole character, outline included. A box that cuts
 through the outline leaves part of the character out.
 
@@ -377,6 +408,42 @@ text color, select a box first: the tint shows what stands out from that
 box's background. Under the switch, AppyTappy counts the tinted pixels in
 the box and on the rest of the screenshot. The tint is only a guide, as
 [Show matching pixels](Values#show-matching-pixels) describes.
+
+## Saved pictures it can't learn
+
+A reference keeps a picture of every box and reading it learned from, and
+learns them all again each time you save it. No screenshot shows those
+pictures. A picture that taught the reference when you saved it can stop
+teaching it once you pick, change, or remove its text color, or change the
+text color's **Tolerance**: what counts as the characters changes, so the
+characters in the picture can touch, fall apart, or disappear.
+
+The editor then lists each such picture under
+**Saved pictures it can't learn**, below **Text color (optional)**: the
+picture, what you typed for it, and why the reference can't learn it. Its
+**?** says the same in short. The reference can't be saved while it keeps
+one of them: **Save reference** waits, and says
+`Remove the saved pictures it can't learn first.` Do one of these:
+
+- **Remove the picture.** Select **Remove** beside it. The reference loses
+  only what that picture taught it. If
+  [**Characters still missing**](#what-it-has-learned) then lists a
+  character, draw a box around it on a screenshot. The editor counts the
+  pictures you removed, and **Put back** brings them all back. Saving the
+  reference deletes them.
+- **Change the text color**, or its tolerance, until the list is empty.
+  Without a text color, pick one: a picture cut for a text color learns
+  again with it. This doesn't help a picture that is missing from the
+  application's folder.
+
+A reference needs at least one picture, box, or kept reading, so draw a box
+before you save one whose pictures you removed.
+
+A value that reads with the reference can show the same problem, such as
+`Percent font can't learn from its saved picture of "87%"`, or say that a
+saved picture is missing from the application's folder. Select
+**Edit Percent font** where the value picks its reference, and remove the
+picture there.
 
 ## Record readings
 

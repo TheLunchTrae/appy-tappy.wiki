@@ -119,6 +119,14 @@ more than count the colors around the region and compare each pixel:
 integers only, with no allocation beyond the ink itself, and the same answer
 for the same pixels.
 
+A tone counts only where it is further from the background than the
+tolerance, so text in two tones has another shape over a background that
+hides one of them: an outline that is ink over a bright background and not
+over a dark one. A reference by contrast reads such text only while the
+background stays on one side of that; the setup app
+[warns](Setup-app#hidden-outlines) when the samples hide a tone. A text
+color counts the fill alone.
+
 Contrast needs a background that is nearly one color around the region.
 Text over a scene that shows through takes a text color instead, the
 reference's optional `ink` (`InkRule::Color`): a pixel is then ink when its
@@ -202,8 +210,8 @@ prints the current numbers.
 
 Windows has its own OCR engine, and `ocrs` is a pure-Rust neural OCR crate.
 The runtime uses neither. Windows OCR would make results depend on the Windows
-version and its language packs. `ocrs` adds a few megabytes to a binary and
-loads a separate neural network model file, to read text that a learned shape
+version and its language packs. `ocrs` keeps a neural network model in
+memory and runs it on the CPU for each read, to read text that a learned shape
 match reads in microseconds. The setup app uses `ocrs` only to guess the text of
 [recorded readings](Setup-app#recording) for the user to check.
 Reading with it at runtime stays an option for text the number check cannot
