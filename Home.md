@@ -9,8 +9,8 @@ fills up. New to it? Start with [Getting started](Getting-started).
 - [Getting started](Getting-started): install AppyTappy, make your first
   automation, what AppyTappy keeps, update, and uninstall.
 - [Applications](Applications): how AppyTappy recognizes a program's
-  window, the anti-cheat setting, and the overlay that shows your values as
-  AppyTappy reads them.
+  window, the anti-cheat setting, and the picture-in-picture panel that shows
+  your values as AppyTappy reads them.
 - [Values](Values): what AppyTappy reads from a window, and the four ways it
   can read it.
 - [References](References): how AppyTappy knows an application's
