@@ -5,8 +5,9 @@ watch values and act on them.
 
 The **Values** page lists each saved value under its application, with how
 it reads and the automations that use it. A green dot marks an application
-whose window is open now. **Edit**, **Duplicate**, and **Delete** sit at the
-end of each value's row.
+whose window is open now. **Edit**, **Duplicate**, **Export**, and **Delete**
+sit at the end of each value's row. **Export** saves the value in a file to
+[share](Sharing), and **Import** adds one that someone shared.
 
 ## Make a value
 
@@ -869,8 +870,8 @@ it by hand on screenshots you took:
 
 - **Made with a recording.** A [recording](#record-screenshots) kept a
   screenshot the value is set up on.
-- **Imported from** a file, with the file's name. The value came with an
-  application you [imported](Applications#share-an-application).
+- **Imported from** a file, with the file's name. The value came in a file
+  you [imported](Sharing#import).
 
 A value you edit keeps what it says while its region stays where it is.
 Draw the region again and the value says how you make it now.
