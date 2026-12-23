@@ -25,7 +25,6 @@
 - [Actions](Actions)
 - [Trace](Trace)
 - [Installer](Installer)
-- [State machines](State-machines)
 
 **[Contributing](Home#contributing)**
 
